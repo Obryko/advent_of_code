@@ -1,5 +1,5 @@
 // Managed by AOC Toolkit. Do not edit manually.
-// aoc-toolkit: years=
+// aoc-toolkit: years=2015,2022,2023
 
 use aoc_toolkit::core::Registry;
 

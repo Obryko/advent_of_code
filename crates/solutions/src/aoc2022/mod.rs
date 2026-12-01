@@ -1,4 +1,9 @@
-aoc_toolkit::core::year! {
+// Managed by AOC Toolkit. Do not edit manually.
+// aoc-toolkit: year=2022;days=1,2,3,4,5,6,7
+use aoc_toolkit::year;
+
+#[rustfmt::skip]
+year! {
     2022,
     1 => day1,
     2 => day2,
