@@ -1,7 +1,6 @@
-use aoc_solutions::REGISTRY;
-use aoc_toolkit::runner;
 use std::process::ExitCode;
+use aoc_solutions::REGISTRY;
 
 fn main() -> ExitCode {
-    runner::run(&REGISTRY)
+    aoc_toolkit::runner::run(&REGISTRY)
 }

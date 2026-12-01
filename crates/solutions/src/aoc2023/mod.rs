@@ -1,4 +1,4 @@
-aoc_toolkit::year! {
+aoc_toolkit::core::year! {
     2023,
     1 => day1,
     2 => day2,
