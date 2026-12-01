@@ -1,4 +1,17 @@
-/target
-/inputs
-/.idea
+# Rust build artifacts
+/target/
+
+# Local AoC Toolkit state
+/.aoc-toolkit/
+
+# Credentials
 .env
+.env.*
+!.env.example
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.idea/
