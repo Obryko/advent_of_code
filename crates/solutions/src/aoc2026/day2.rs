@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::iter::repeat_n;
 use aoc_toolkit::core::Day;
 
 
@@ -55,31 +54,19 @@ pub struct Solver {
     program: Vec<char>,
 }
 
-impl Solver {
-
-    fn count_distance(&self, program: &[char]) -> i32 {
-        let mut current_position ='r';
-
-        program.iter().fold(0, |acc, next| {
-            let step = ROUTES.distance(&current_position, next);
-            current_position = *next;
-            acc + step
-        })
-    }
-}
-
 impl Day for Solver {
     fn parse(&mut self, data: String) {
         self.program = data.chars().filter(|c| c != &'\n').collect();
     }
 
     fn task1(&self) -> String {
-        self.count_distance(&self.program).to_string()
+        self.program.iter().fold((&'r', 0), |acc, next| {
+            let step = ROUTES.distance(acc.0, next);
+            (next, acc.1 + step)
+        }).1.to_string()
     }
 
     fn task2(&self) -> String {
-
-        // sort program
         let frequencies: HashMap<char,usize> = self.program.iter()
              .fold(HashMap::new(), |mut acc, current| {
                  *acc.entry(*current).or_insert(0) += 1;
@@ -88,14 +75,16 @@ impl Day for Solver {
 
         let order = ROUTES.descending_from('r');
 
-        let program: Vec<char> = order.flat_map(|c| {
-            let freq = frequencies.get(c).copied().unwrap_or(0);
-            return repeat_n(*c,freq);
-        })
-            .collect();
-
-
-        self.count_distance(&program).to_string()
+        order.filter_map(|o| {
+            match frequencies.get(o) {
+                Some(&count) if count > 0 => Some((o, count)),
+                _ => None,
+            }
+        }).fold((&'r', 0_i32), |(current, total), (next, count)| {
+            let step = ROUTES.distance(current, next);
+            let counted = (ROUTES.len() * (count-1)) as i32;
+            (next, total + step + counted)
+        }).1.to_string()
     }
 }
 
