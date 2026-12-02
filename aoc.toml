@@ -8,3 +8,9 @@ year_prefix = "aoc"
 [runner]
 manifest = "crates/solutions/Cargo.toml"
 profile = "release"
+
+[progress.readme]
+enabled = true
+path = "README.md"
+update_on_run = true
+update_on_sync = true
