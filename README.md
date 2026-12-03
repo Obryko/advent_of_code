@@ -1,5 +1,4 @@
 # Advent Of Code - Solutions
-# {{ package_name }}
 
 My Advent of Code solutions, powered by
 [AOC Toolkit](https://github.com/KyrboForge/aoc-toolkit).
