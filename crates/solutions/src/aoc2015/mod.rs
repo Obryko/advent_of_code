@@ -1,8 +1,9 @@
 // Managed by AOC Toolkit. Do not edit manually.
-// aoc-toolkit: year=2015;days=
+// aoc-toolkit: year=2015;days=1
+
 use aoc_toolkit::year;
 
 #[rustfmt::skip]
-year! {
-    2015,
-}
+year!(2015,
+    1 => day1,
+);
