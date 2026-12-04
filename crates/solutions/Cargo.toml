@@ -9,6 +9,7 @@ description.workspace = true
 aoc-common.workspace = true
 
 aoc-toolkit.workspace = true
+md5 = "0.8.1"
 
 [lints]
 workspace = true
