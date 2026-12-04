@@ -1,4 +1,4 @@
-use crate::point::Point;
+use crate::vector::Vector2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Direction {
@@ -20,12 +20,12 @@ impl Direction {
     }
 
     #[must_use]
-    pub fn delta(&self) -> Point {
+    pub fn delta(&self) -> Vector2 {
         match self {
-            Direction::North => Point::new(0, -1),
-            Direction::East => Point::new(1, 0),
-            Direction::South => Point::new(0, 1),
-            Direction::West => Point::new(-1, 0),
+            Direction::North => Vector2::new(0, -1),
+            Direction::East => Vector2::new(1, 0),
+            Direction::South => Vector2::new(0, 1),
+            Direction::West => Vector2::new(-1, 0),
         }
     }
 
@@ -68,25 +68,25 @@ mod tests {
     #[test]
     fn should_get_delta_for_direction_north() {
         let direction = Direction::North;
-        assert_eq!(direction.delta(), Point::new(0, -1));
+        assert_eq!(direction.delta(), Vector2::new(0, -1));
     }
 
     #[test]
     fn should_get_delta_for_direction_east() {
         let direction = Direction::East;
-        assert_eq!(direction.delta(), Point::new(1, 0));
+        assert_eq!(direction.delta(), Vector2::new(1, 0));
     }
 
     #[test]
     fn should_get_delta_for_direction_south() {
         let direction = Direction::South;
-        assert_eq!(direction.delta(), Point::new(0, 1));
+        assert_eq!(direction.delta(), Vector2::new(0, 1));
     }
 
     #[test]
     fn should_get_delta_for_direction_west() {
         let direction = Direction::West;
-        assert_eq!(direction.delta(), Point::new(-1, 0));
+        assert_eq!(direction.delta(), Vector2::new(-1, 0));
     }
 
     #[test]

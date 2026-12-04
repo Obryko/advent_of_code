@@ -1,5 +1,6 @@
 use std::error::Error;
 use std::fmt::{Display, Formatter};
+use crate::vector::Vector2;
 use std::ops::{Add, AddAssign, Sub, SubAssign};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -55,30 +56,39 @@ impl Point {
     }
 }
 
-impl Add for Point {
+impl Add<Vector2> for Point {
     type Output = Self;
 
-    fn add(self, rhs: Self) -> Self::Output {
+    fn add(self, rhs: Vector2) -> Self::Output {
         Self::new(self.x + rhs.x, self.y + rhs.y)
     }
 }
-impl Sub for Point {
+
+impl Sub<Vector2> for Point {
     type Output = Self;
 
-    fn sub(self, rhs: Self) -> Self::Output {
+    fn sub(self, rhs: Vector2) -> Self::Output {
         Self::new(self.x - rhs.x, self.y - rhs.y)
     }
 }
-impl AddAssign for Point {
-    fn add_assign(&mut self, rhs: Self) {
-        self.x += rhs.x;
-        self.y += rhs.y;
+
+impl Sub<Point> for Point {
+    type Output = Vector2;
+
+    fn sub(self, rhs: Point) -> Self::Output {
+        Vector2::new(self.x - rhs.x, self.y - rhs.y)
     }
 }
-impl SubAssign for Point {
-    fn sub_assign(&mut self, rhs: Self) {
-        self.x -= rhs.x;
-        self.y -= rhs.y;
+
+impl AddAssign<Vector2> for Point {
+    fn add_assign(&mut self, rhs: Vector2) {
+        *self = *self + rhs;
+    }
+}
+
+impl SubAssign<Vector2> for Point {
+    fn sub_assign(&mut self, rhs: Vector2) {
+        *self = *self - rhs;
     }
 }
 
@@ -242,42 +252,42 @@ mod tests {
 
     #[test]
     fn should_add_points() {
-        let point1 = Point::new(1, 2);
-        let point2 = Point::new(3, 4);
-        assert_eq!(point1 + point2, Point::new(4, 6));
+        let point = Point::new(1, 2);
+        let vector = Vector2::new(3, 4);
+        assert_eq!(point + vector, Point::new(4, 6));
     }
 
     #[test]
-    fn should_subtract_points() {
+    fn should_subtract_points_to_vector2() {
         let point1 = Point::new(1, 2);
         let point2 = Point::new(3, 4);
-        assert_eq!(point1 - point2, Point::new(-2, -2));
+        assert_eq!(point1 - point2, Vector2::new(-2, -2));
     }
 
     #[test]
     fn should_add_assign_points() {
         let mut point1 = Point::new(1, 2);
-        point1 += Point::new(3, 4);
+        point1 += Vector2::new(3, 4);
         assert_eq!(point1, Point::new(4, 6));
     }
 
     #[test]
     fn should_subtract_assign_points() {
         let mut point1 = Point::new(1, 2);
-        point1 -= Point::new(3, 4);
+        point1 -= Vector2::new(3, 4);
         assert_eq!(point1, Point::new(-2, -2));
     }
     #[test]
     fn should_add_assign_points_from_origin() {
         let mut point1 = Point::origin();
-        point1 += Point::new(3, 4);
+        point1 += Vector2::new(3, 4);
         assert_eq!(point1, Point::new(3, 4));
     }
 
     #[test]
     fn should_subtract_assign_points_from_origin() {
         let mut point1 = Point::origin();
-        point1 -= Point::new(3, 4);
+        point1 -= Vector2::new(3, 4);
         assert_eq!(point1, Point::new(-3, -4));
     }
 

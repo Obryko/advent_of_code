@@ -32,6 +32,21 @@ impl<T> Grid<T> {
         }
     }
 
+    pub fn parse<F>(input: &str, mut mapper: F) -> Self
+    where
+        F: FnMut(char) -> T
+    {
+        let mut grid = Grid::default();
+
+        input.lines().enumerate().for_each(|(y, line)| {
+            line.chars().enumerate().for_each(|(x, cell)| {
+                let _ =grid.set(Point::new(x as i64, y as i64), mapper(cell));
+            });
+        });
+
+        grid
+    }
+
     #[must_use]
     pub fn width(&self) -> usize {
         self.width
@@ -57,6 +72,12 @@ impl<T> Grid<T> {
         let index = self.cell_index(point)?;
         self.cells.get(index)
     }
+    #[must_use]
+    pub fn set(&mut self, point: Point, value: T) -> () {
+        let index = self.cell_index(point).unwrap();
+        self.cells[index] = value;
+    }
+
     pub fn get_mut(&mut self, point: Point) -> Option<&mut T> {
         let index = self.cell_index(point)?;
         self.cells.get_mut(index)
@@ -146,20 +167,11 @@ impl<T, const W: usize, const H: usize> From<[[T; W]; H]> for Grid<T> {
 impl<T: Clone> TryFrom<&[Vec<T>]> for Grid<T> {
     type Error = GridError;
     fn try_from(rows: &[Vec<T>]) -> Result<Self, Self::Error> {
-        if rows.iter().any(std::vec::Vec::is_empty) {
-            return Err(Self::Error::EmptyRow { row: 0 });
-        }
-        let width = rows[0].len();
-        if rows.iter().map(std::vec::Vec::len).any(|len| len != width) {
-            return Err(Self::Error::InconsistentWidth {
-                expected: width,
-                actual: 0,
-                row: 0,
-            });
-        }
+
+        validate(rows)?;
 
         Ok(Self {
-            width,
+            width: rows[0].len(),
             height: rows.len(),
             cells: rows.iter().flatten().cloned().collect(),
         })
@@ -169,24 +181,49 @@ impl<T: Clone> TryFrom<&[Vec<T>]> for Grid<T> {
 impl<T> TryFrom<Vec<Vec<T>>> for Grid<T> {
     type Error = GridError;
     fn try_from(rows: Vec<Vec<T>>) -> Result<Self, Self::Error> {
-        if rows.iter().any(std::vec::Vec::is_empty) {
-            return Err(Self::Error::EmptyRow { row: 0 });
-        }
-        let width = rows[0].len();
-        if rows.iter().map(std::vec::Vec::len).any(|len| len != width) {
-            return Err(Self::Error::InconsistentWidth {
-                expected: width,
-                actual: 0,
-                row: 0,
-            });
-        }
+        validate(rows.as_slice())?;
 
         Ok(Self {
-            width,
+            width: rows[0].len(),
             height: rows.len(),
             cells: rows.into_iter().flatten().collect(),
         })
     }
+}
+
+impl<T> Grid<T> {
+    pub fn try_parse<F>(value: &str, mapper: F) -> Result<Self, GridError>
+    where
+        F: FnMut(char) -> T,
+    {
+        let data: Vec<Vec<char>> = value
+            .lines()
+            .map(|row| row.chars().collect())
+            .collect();
+
+        validate(&data)?;
+
+        Ok(Self {
+            width: data[0].len(),
+            height: data.len(),
+            cells: data.into_iter().flatten().map(mapper).collect(),
+        })
+    }
+}
+
+fn validate<T>(data: &[Vec<T>]) -> Result<(), GridError> {
+    if data.iter().any(Vec::is_empty) {
+        return Err(GridError::EmptyRow { row: 0 });
+    }
+    let width = data[0].len();
+    if data.iter().map(Vec::len).any(|len| len != width) {
+        return Err(GridError::InconsistentWidth {
+            expected: width,
+            actual: 0,
+            row: 0,
+        });
+    }
+    Ok(())
 }
 
 impl<T> Index<Point> for Grid<T> {
