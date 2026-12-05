@@ -1,6 +1,6 @@
+use crate::vector::Vector2;
 use std::error::Error;
 use std::fmt::{Display, Formatter};
-use crate::vector::Vector2;
 use std::ops::{Add, AddAssign, Sub, SubAssign};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -105,6 +105,15 @@ impl From<(i64, i64)> for Point {
 impl From<(i32, i32)> for Point {
     fn from((x, y): (i32, i32)) -> Self {
         Self::new(i64::from(x), i64::from(y))
+    }
+}
+
+impl TryFrom<(&str, &str)> for Point {
+    type Error = &'static str;
+    fn try_from((x, y): (&str, &str)) -> Result<Self, Self::Error> {
+        let xi64 = x.parse::<i64>().map_err(|_| "x is too large")?;
+        let yi64 = y.parse::<i64>().map_err(|_| "y is too large")?;
+        Ok(Self::new(xi64, yi64))
     }
 }
 #[derive(Debug, PartialEq, Eq)]

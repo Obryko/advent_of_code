@@ -34,15 +34,15 @@ impl<T> Grid<T> {
 
     pub fn parse<F>(input: &str, mut mapper: F) -> Self
     where
-        F: FnMut(char) -> T
+        F: FnMut(char) -> T,
     {
-        let mut grid = Grid::default();
+        let mut grid = Self::default();
 
-        input.lines().enumerate().for_each(|(y, line)| {
-            line.chars().enumerate().for_each(|(x, cell)| {
-                let _ =grid.set(Point::new(x as i64, y as i64), mapper(cell));
-            });
-        });
+        for (y, line) in input.lines().enumerate() {
+            for (x, cell) in line.chars().enumerate() {
+                let _ = grid.set(Point::new(x as i64, y as i64), mapper(cell));
+            }
+        }
 
         grid
     }
@@ -72,8 +72,8 @@ impl<T> Grid<T> {
         let index = self.cell_index(point)?;
         self.cells.get(index)
     }
-    #[must_use]
-    pub fn set(&mut self, point: Point, value: T) -> () {
+
+    pub fn set(&mut self, point: Point, value: T) {
         let index = self.cell_index(point).unwrap();
         self.cells[index] = value;
     }
@@ -167,7 +167,6 @@ impl<T, const W: usize, const H: usize> From<[[T; W]; H]> for Grid<T> {
 impl<T: Clone> TryFrom<&[Vec<T>]> for Grid<T> {
     type Error = GridError;
     fn try_from(rows: &[Vec<T>]) -> Result<Self, Self::Error> {
-
         validate(rows)?;
 
         Ok(Self {
@@ -196,10 +195,7 @@ impl<T> Grid<T> {
     where
         F: FnMut(char) -> T,
     {
-        let data: Vec<Vec<char>> = value
-            .lines()
-            .map(|row| row.chars().collect())
-            .collect();
+        let data: Vec<Vec<char>> = value.lines().map(|row| row.chars().collect()).collect();
 
         validate(&data)?;
 
@@ -208,6 +204,18 @@ impl<T> Grid<T> {
             height: data.len(),
             cells: data.into_iter().flatten().map(mapper).collect(),
         })
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &T> {
+        self.cells.iter()
+    }
+
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut T> {
+        self.cells.iter_mut()
+    }
+
+    pub fn indexed_iter(&self) -> impl Iterator<Item = (Point, &T)> {
+        self.positions().zip(self.cells.iter())
     }
 }
 
