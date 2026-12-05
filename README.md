@@ -38,7 +38,7 @@ aoc run --all
 
 | Year | Stars | Completion |
 | :--- | :---: | :---: |
-| **[2026](https://adventofcode.com/2026)** | ⭐ ≥8/24 | ≥33% |
+| **[2026](https://adventofcode.com/2026)** | ⭐ 10/24 | 42% |
 | **[2023](https://adventofcode.com/2023)** | ⭐ 21/50 | 42% |
 | **[2022](https://adventofcode.com/2022)** | ⭐ 12/50 | 24% |
 | **[2015](https://adventofcode.com/2015)** | ⭐ 12/50 | 24% |
@@ -47,7 +47,7 @@ aoc run --all
 
 | Year | 01 | 02 | 03 | 04 | 05 | 06 | 07 | 08 | 09 | 10 | 11 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **[2026](https://adventofcode.com/2026)** | [⭐⭐](https://adventofcode.com/2026/day/1) | [⭐⭐](https://adventofcode.com/2026/day/2) | [⭐⭐](https://adventofcode.com/2026/day/3) | [⭐⭐](https://adventofcode.com/2026/day/4) | — | — | — | — | — | — | — |
+| **[2026](https://adventofcode.com/2026)** | [⭐⭐](https://adventofcode.com/2026/day/1) | [⭐⭐](https://adventofcode.com/2026/day/2) | [⭐⭐](https://adventofcode.com/2026/day/3) | [⭐⭐](https://adventofcode.com/2026/day/4) | [⭐⭐](https://adventofcode.com/2026/day/5) | — | — | — | — | — | — |
 | **[2023](https://adventofcode.com/2023)** | [⭐⭐](https://adventofcode.com/2023/day/1) | [⭐⭐](https://adventofcode.com/2023/day/2) | [⭐⭐](https://adventofcode.com/2023/day/3) | [⭐⭐](https://adventofcode.com/2023/day/4) | [⭐⭐](https://adventofcode.com/2023/day/5) | [⭐⭐](https://adventofcode.com/2023/day/6) | [⭐⭐](https://adventofcode.com/2023/day/7) | [⭐⭐](https://adventofcode.com/2023/day/8) | [⭐⭐](https://adventofcode.com/2023/day/9) | [⭐⭐](https://adventofcode.com/2023/day/10) | [⭐☆](https://adventofcode.com/2023/day/11) |
 | **[2022](https://adventofcode.com/2022)** | [⭐⭐](https://adventofcode.com/2022/day/1) | [⭐⭐](https://adventofcode.com/2022/day/2) | [⭐⭐](https://adventofcode.com/2022/day/3) | [⭐⭐](https://adventofcode.com/2022/day/4) | [⭐⭐](https://adventofcode.com/2022/day/5) | [⭐⭐](https://adventofcode.com/2022/day/6) | [☆☆](https://adventofcode.com/2022/day/7) | — | — | — | — |
 | **[2015](https://adventofcode.com/2015)** | [⭐⭐](https://adventofcode.com/2015/day/1) | [⭐⭐](https://adventofcode.com/2015/day/2) | [⭐⭐](https://adventofcode.com/2015/day/3) | [⭐⭐](https://adventofcode.com/2015/day/4) | [⭐⭐](https://adventofcode.com/2015/day/5) | [⭐⭐](https://adventofcode.com/2015/day/6) | — | — | — | — | — |
