@@ -108,6 +108,15 @@ impl<T> Grid<T> {
         }
         Some(y * self.width + x)
     }
+
+    #[must_use]
+    pub fn find(&self, value: &T) -> Option<Point>
+    where
+        T: PartialEq,
+    {
+        self.positions()
+            .find(|point| self.get(*point) == Some(value))
+    }
 }
 
 impl<T: Display> Display for Grid<T> {

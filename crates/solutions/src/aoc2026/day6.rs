@@ -1,6 +1,10 @@
 use aoc_common::graph::Graph;
+use aoc_common::grid::Grid;
+use aoc_common::point::Point;
 use aoc_common::search::bfs::multi_source_bfs;
+use aoc_common::vector::Vector2;
 use aoc_toolkit::core::Day;
+use std::collections::HashMap;
 
 #[derive(Default)]
 pub struct Solver {
@@ -49,29 +53,88 @@ impl Day for Solver {
     }
 
     fn task2(&self) -> String {
-        todo!()
+        let known_nodes = HashMap::from([
+            (1, Point::new(47, 30)),
+            (2, Point::new(29, 59)),
+            (3, Point::new(56, 35)),
+        ]);
+        self.find_coords_of(&known_nodes, 2026).to_string()
     }
 }
+
+impl Solver {
+    fn find_coords_of(&self, known_nodes: &HashMap<u32, Point>, target: u32) -> Point {
+        let grid: Grid<u32> = Grid::try_from(&self.graph).unwrap();
+
+        let local_anchor = grid.find(&1).unwrap();
+        let world_anchor = *known_nodes.get(&1).unwrap();
+
+        let world_vectors: [Vector2; 2] = [
+            *known_nodes.get(&2).unwrap() - world_anchor,
+            *known_nodes.get(&3).unwrap() - world_anchor,
+        ];
+
+        let local_vectors: [Vector2; 2] = [
+            grid.find(&2).unwrap() - local_anchor,
+            grid.find(&3).unwrap() - local_anchor,
+        ];
+
+        let orientation = [false, true]
+            .into_iter()
+            .flat_map(|reflected| (0..4).map(move |quarter_turns| (reflected, quarter_turns)))
+            .find(|(reflected, quarter_turns)| {
+                let local_vectors =
+                    local_vectors.map(|v| Self::apply_orientation(v, *reflected, *quarter_turns));
+
+                local_vectors == world_vectors
+            })
+            .unwrap();
+
+        let displacement = Self::apply_orientation(
+            grid.find(&target).unwrap() - local_anchor,
+            orientation.0,
+            orientation.1,
+        );
+
+        world_anchor + displacement
+    }
+
+    fn apply_orientation(mut vector: Vector2, reflected: bool, quarter_turns: u8) -> Vector2 {
+        if reflected {
+            vector = vector.reflect_x();
+        }
+
+        for _ in 0..quarter_turns {
+            vector = vector.rotate_ccw();
+        }
+
+        vector
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     // Paste the public puzzle examples here (they may differ between parts).
-    const EXAMPLE_PART1: &str = "7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3";
-    const EXAMPLE_PART2: &str = "";
+    const DATA: &str = "7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3";
 
     #[test]
     fn task1() {
         let mut solver = Solver::default();
-        solver.parse(EXAMPLE_PART1.to_owned());
+        solver.parse(DATA.to_owned());
         assert_eq!(solver.task1(), "6");
     }
 
     #[test]
-    #[ignore = "fill in the example and expected answer, then remove ignore"]
-    fn test_part2_example() {
+    fn task2() {
         let mut solver = Solver::default();
-        solver.parse(EXAMPLE_PART2.to_owned());
-        assert_eq!(solver.task2(), "TODO");
+        let known_nodes = HashMap::from([
+            (1, Point::new(11, 20)),
+            (2, Point::new(10, 22)),
+            (3, Point::new(12, 20)),
+        ]);
+        solver.parse(DATA.to_owned());
+        assert_eq!(solver.find_coords_of(&known_nodes, 7), Point::new(12, 22));
     }
 }

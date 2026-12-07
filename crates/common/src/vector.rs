@@ -1,9 +1,4 @@
-use std::ops::{
-    Add, AddAssign,
-    Sub, SubAssign,
-    Mul, MulAssign,
-    Neg,
-};
+use std::ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Vector2 {
@@ -34,6 +29,16 @@ impl Vector2 {
     #[must_use]
     pub const fn rotate_ccw(&self) -> Self {
         Self::new(self.y, -self.x)
+    }
+
+    #[must_use]
+    pub fn reflect_x(&self) -> Self {
+        Self::new(self.x, -self.y)
+    }
+
+    #[must_use]
+    pub fn reflect_y(&self) -> Self {
+        Self::new(-self.x, self.y)
     }
 
     #[must_use]

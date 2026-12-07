@@ -54,6 +54,28 @@ impl Point {
             Self::new(self.x - 1, self.y - 1),
         ]
     }
+
+    #[must_use]
+    pub fn rotate_90(&self) -> Self {
+        Self::new(-self.y, self.x)
+    }
+    #[must_use]
+    pub fn rotate_180(&self) -> Self {
+        Self::new(-self.x, -self.y)
+    }
+    #[must_use]
+    pub fn rotate_270(&self) -> Self {
+        Self::new(self.y, -self.x)
+    }
+
+    #[must_use]
+    pub fn reflect_x(&self) -> Self {
+        Self::new(self.x, -self.y)
+    }
+    #[must_use]
+    pub fn reflect_y(&self) -> Self {
+        Self::new(-self.x, self.y)
+    }
 }
 
 impl Add<Vector2> for Point {
@@ -116,6 +138,13 @@ impl TryFrom<(&str, &str)> for Point {
         Ok(Self::new(xi64, yi64))
     }
 }
+
+impl Display for Point {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(f, "({}, {})", self.x, self.y)
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum ConversionError {
     OutOfRange { value: i64, target: &'static str },
