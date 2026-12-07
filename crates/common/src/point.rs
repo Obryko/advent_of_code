@@ -1,7 +1,9 @@
+use crate::ConversionError;
+use crate::coordinates::{parse_coordinates, parse_coordinates_sep};
 use crate::vector::Vector2;
-use std::error::Error;
 use std::fmt::{Display, Formatter};
 use std::ops::{Add, AddAssign, Sub, SubAssign};
+use std::str::FromStr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Point {
@@ -76,6 +78,18 @@ impl Point {
     pub fn reflect_y(&self) -> Self {
         Self::new(-self.x, self.y)
     }
+
+    #[must_use]
+    pub fn midpoint(self, other: Self) -> Self {
+        Point::new(
+            i64::midpoint(self.x, other.x),
+            i64::midpoint(self.y, other.y),
+        )
+    }
+
+    pub fn from_str_sep(input: &str, sep: &str) -> Result<Self, ConversionError> {
+        parse_coordinates_sep(input, sep).map(Self::from)
+    }
 }
 
 impl Add<Vector2> for Point {
@@ -114,6 +128,22 @@ impl SubAssign<Vector2> for Point {
     }
 }
 
+impl FromStr for Point {
+    type Err = ConversionError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::from_str_sep(s, ",")
+    }
+}
+
+impl TryFrom<(&str, &str)> for Point {
+    type Error = ConversionError;
+
+    fn try_from((x, y): (&str, &str)) -> Result<Self, Self::Error> {
+        parse_coordinates(x, y).map(Self::from)
+    }
+}
+
 impl From<(usize, usize)> for Point {
     fn from((x, y): (usize, usize)) -> Self {
         Self::new(x as i64, y as i64)
@@ -130,33 +160,9 @@ impl From<(i32, i32)> for Point {
     }
 }
 
-impl TryFrom<(&str, &str)> for Point {
-    type Error = &'static str;
-    fn try_from((x, y): (&str, &str)) -> Result<Self, Self::Error> {
-        let xi64 = x.parse::<i64>().map_err(|_| "x is too large")?;
-        let yi64 = y.parse::<i64>().map_err(|_| "y is too large")?;
-        Ok(Self::new(xi64, yi64))
-    }
-}
-
 impl Display for Point {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
-        write!(f, "({}, {})", self.x, self.y)
-    }
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum ConversionError {
-    OutOfRange { value: i64, target: &'static str },
-}
-impl Error for ConversionError {}
-impl Display for ConversionError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
-        match self {
-            Self::OutOfRange { value, target } => {
-                write!(f, "cannot convert `{value}` to `{target}`")
-            }
-        }
+        write!(f, "({},{})", self.x, self.y)
     }
 }
 impl TryFrom<Point> for (usize, usize) {

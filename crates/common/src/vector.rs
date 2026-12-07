@@ -1,4 +1,7 @@
+use crate::ConversionError;
+use crate::coordinates::{parse_coordinates, parse_coordinates_sep};
 use std::ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign};
+use std::str::FromStr;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Vector2 {
@@ -65,6 +68,10 @@ impl Vector2 {
     pub const fn cross(&self, other: Self) -> i64 {
         self.x * other.y - self.y * other.x
     }
+
+    pub fn from_str_sep(input: &str, sep: &str) -> Result<Self, ConversionError> {
+        parse_coordinates_sep(input, sep).map(Self::from)
+    }
 }
 
 impl Add for Vector2 {
@@ -114,5 +121,37 @@ impl SubAssign for Vector2 {
 impl MulAssign<i64> for Vector2 {
     fn mul_assign(&mut self, rhs: i64) {
         *self = *self * rhs;
+    }
+}
+
+impl FromStr for Vector2 {
+    type Err = ConversionError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::from_str_sep(s, ",")
+    }
+}
+
+impl From<(usize, usize)> for Vector2 {
+    fn from((x, y): (usize, usize)) -> Self {
+        Self::new(x as i64, y as i64)
+    }
+}
+impl From<(i64, i64)> for Vector2 {
+    fn from((x, y): (i64, i64)) -> Self {
+        Self::new(x, y)
+    }
+}
+impl From<(i32, i32)> for Vector2 {
+    fn from((x, y): (i32, i32)) -> Self {
+        Self::new(i64::from(x), i64::from(y))
+    }
+}
+
+impl TryFrom<(&str, &str)> for Vector2 {
+    type Error = ConversionError;
+
+    fn try_from((x, y): (&str, &str)) -> Result<Self, Self::Error> {
+        parse_coordinates(x, y).map(Self::from)
     }
 }
