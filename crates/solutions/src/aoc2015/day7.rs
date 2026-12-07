@@ -126,8 +126,6 @@ impl FromStr for Instruction {
 mod tests {
     use super::*;
 
-    const EXAMPLE_PART2: &str = "";
-
     #[test]
     fn task1() {
         let data = "123 -> x\n456 -> y\nx AND y -> d\nx OR y -> e\nx LSHIFT 2 -> f\ny RSHIFT 2 -> g\nNOT x -> h\nNOT y -> i";

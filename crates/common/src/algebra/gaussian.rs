@@ -63,7 +63,7 @@ pub fn back_substitution(
     Some(solution)
 }
 
-fn is_consistent(matrix: &Matrix<f64>, variable_cols: usize, rhs_col: usize) -> bool {
+pub(super) fn is_consistent(matrix: &Matrix<f64>, variable_cols: usize, rhs_col: usize) -> bool {
     !matrix.iter_rows().any(|row| {
         row[..variable_cols]
             .iter()

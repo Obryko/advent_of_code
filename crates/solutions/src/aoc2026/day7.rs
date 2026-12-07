@@ -1,4 +1,4 @@
-use aoc_common::algebra::gauss_jordan::{gauss_jordan_elimination, resolve_variable};
+use aoc_common::algebra::gauss_jordan::solve_gauss_jordan;
 use aoc_common::algebra::matrix::Matrix;
 use aoc_common::point::Point;
 use aoc_common::vector::Vector2;
@@ -27,11 +27,9 @@ enum Constraint {
 impl Constraint {
     fn participants(&self) -> impl Iterator<Item = &str> {
         match self {
-            Self::Absolute { name, position: _ } => [Some(name.as_str()), None, None],
+            Self::Absolute { name, .. } => [Some(name.as_str()), None, None],
             Self::Relative {
-                name,
-                reference,
-                offset: _,
+                name, reference, ..
             } => [Some(name.as_str()), Some(reference.as_str()), None],
             Self::Between {
                 name,
@@ -52,7 +50,6 @@ impl Constraint {
         let rhs_y = rhs_x + 1;
         match self {
             Constraint::Absolute { name, position } => {
-                let col = columns[name.as_str()];
                 row[columns[name.as_str()]] += 1.0;
                 row[rhs_x] = position.x as f64;
                 row[rhs_y] = position.y as f64;
@@ -120,7 +117,7 @@ pub struct Solver {
 }
 
 impl Solver {
-    fn resolve(&self, name: &str) -> Option<Point> {
+    fn build_columns(&self) -> HashMap<&str, usize> {
         let mut columns = HashMap::new();
 
         for constraint in &self.constraints {
@@ -130,9 +127,11 @@ impl Solver {
             }
         }
 
+        columns
+    }
+
+    fn build_matrix(&self, columns: &HashMap<&str, usize>) -> Matrix<f64> {
         let variable_cols = columns.len();
-        let rhs_x = variable_cols;
-        let rhs_y = variable_cols + 1;
 
         let mut matrix = Matrix::new(self.constraints.len(), variable_cols + 2, 0.0_f64);
 
@@ -140,13 +139,20 @@ impl Solver {
             constraint.write_equation(matrix.row_mut(row), &columns);
         }
 
-        let pivots = gauss_jordan_elimination(&mut matrix, variable_cols);
-        let variable_col = columns[name];
+        matrix
+    }
 
-        let mut resolve =
-            |rhs| resolve_variable(&mut matrix, &*pivots, variable_cols, variable_col, rhs);
+    fn resolve(&self, name: &str) -> Option<Point> {
+        let columns = self.build_columns();
 
-        resolve(rhs_x).zip(resolve(rhs_y)).map(Point::from)
+        let variable_cols = columns.len();
+        let solution = solve_gauss_jordan(&self.build_matrix(&columns), variable_cols)?;
+
+        let variable_col = *columns.get(name)?;
+        solution
+            .resolve(variable_col, variable_cols)
+            .zip(solution.resolve(variable_col, variable_cols + 1))
+            .map(Point::from)
     }
 }
 

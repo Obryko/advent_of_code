@@ -1,27 +1,49 @@
 use crate::algebra::EPSILON;
-use crate::algebra::gaussian::gaussian_elimination;
+use crate::algebra::gaussian::{gaussian_elimination, is_consistent};
 use crate::algebra::matrix::Matrix;
 
-pub fn resolve_variable(
+#[must_use]
+pub fn solve_gauss_jordan(
     matrix: &Matrix<f64>,
-    pivots: &[(usize, usize)],
     variable_cols: usize,
-    variable_col: usize,
-    rhs_col: usize,
-) -> Option<f64> {
-    let &pivot = pivots.iter().find(|(_, col)| col == &variable_col)?;
-
-    if !matrix
-        .row(pivot.0)
-        .iter()
-        .enumerate()
-        .take(variable_cols)
-        .all(|(col, cell)| col == pivot.1 || cell.abs() <= EPSILON)
-    {
+) -> Option<GaussJordanSolution> {
+    let mut matrix = matrix.clone();
+    let pivots = gauss_jordan_elimination(&mut matrix, variable_cols);
+    if !is_consistent(&matrix, variable_cols, pivots.len()) {
         return None;
     }
 
-    Some(matrix[(pivot.0, rhs_col)])
+    Some(GaussJordanSolution {
+        matrix,
+        pivots,
+        variable_cols,
+    })
+}
+
+pub struct GaussJordanSolution {
+    matrix: Matrix<f64>,
+    pivots: Vec<(usize, usize)>,
+    variable_cols: usize,
+}
+
+impl GaussJordanSolution {
+    #[must_use]
+    pub fn resolve(&self, variable_col: usize, rhs_col: usize) -> Option<f64> {
+        let &pivot = self.pivots.iter().find(|(_, col)| col == &variable_col)?;
+
+        if !self
+            .matrix
+            .row(pivot.0)
+            .iter()
+            .enumerate()
+            .take(self.variable_cols)
+            .all(|(col, cell)| col == pivot.1 || cell.abs() <= EPSILON)
+        {
+            return None;
+        }
+
+        Some(self.matrix[(pivot.0, rhs_col)])
+    }
 }
 
 pub fn gauss_jordan_elimination(
@@ -120,39 +142,95 @@ mod tests {
     fn should_resolve_independent_variable() {
         let matrix = Matrix::from([[1.0, 0.0, 0.0, 7.0], [0.0, 1.0, 2.0, 9.0]]);
 
-        let pivots = vec![(0, 0), (1, 1)];
+        let solution = solve_gauss_jordan(&matrix, 3).unwrap();
 
-        assert_eq!(resolve_variable(&matrix, &pivots, 3, 0, 3), Some(7.0));
+        assert_eq!(solution.resolve(0, 3), Some(7.0));
     }
 
     #[test]
     fn should_not_resolve_dependent_variable() {
         let matrix = Matrix::from([[1.0, 0.0, 0.0, 7.0], [0.0, 1.0, 2.0, 9.0]]);
 
-        let pivots = vec![(0, 0), (1, 1)];
+        let solution = solve_gauss_jordan(&matrix, 3).unwrap();
 
-        assert_eq!(resolve_variable(&matrix, &pivots, 3, 1, 3), None);
+        assert_eq!(solution.resolve(1, 3), None);
     }
 
     #[test]
     fn should_not_resolve_free_variable() {
         let matrix = Matrix::from([[1.0, 0.0, 0.0, 7.0], [0.0, 1.0, 2.0, 9.0]]);
 
-        let pivots = vec![(0, 0), (1, 1)];
+        let solution = solve_gauss_jordan(&matrix, 3).unwrap();
 
-        assert_eq!(resolve_variable(&matrix, &pivots, 3, 2, 3), None);
+        assert_eq!(solution.resolve(2, 3), None);
     }
 
     #[test]
     fn should_resolve_variable_with_skipped_pivot_column() {
         let matrix = Matrix::from([[0.0, 1.0, 0.0, 5.0], [0.0, 0.0, 1.0, 7.0]]);
 
-        let pivots = vec![(0, 1), (1, 2)];
+        let solution = solve_gauss_jordan(&matrix, 3).unwrap();
 
-        assert_eq!(resolve_variable(&matrix, &pivots, 3, 0, 3), None);
+        assert_eq!(solution.resolve(0, 3), None);
+        assert_eq!(solution.resolve(1, 3), Some(5.0));
+        assert_eq!(solution.resolve(2, 3), Some(7.0));
+    }
 
-        assert_eq!(resolve_variable(&matrix, &pivots, 3, 1, 3), Some(5.0));
+    #[test]
+    fn should_solve_system() {
+        let matrix = Matrix::from([[2.0, 4.0, 10.0], [4.0, 2.0, 8.0]]);
 
-        assert_eq!(resolve_variable(&matrix, &pivots, 3, 2, 3), Some(7.0));
+        let solution = solve_gauss_jordan(&matrix, 2).unwrap();
+
+        assert_eq!(solution.resolve(0, 2), Some(1.0));
+        assert_eq!(solution.resolve(1, 2), Some(2.0));
+    }
+
+    #[test]
+    fn should_solve_multiple_rhs() {
+        let matrix = Matrix::from([[2.0, 4.0, 10.0, 16.0], [4.0, 2.0, 8.0, 14.0]]);
+
+        let solution = solve_gauss_jordan(&matrix, 2).unwrap();
+
+        assert_eq!(solution.resolve(0, 2), Some(1.0));
+        assert_eq!(solution.resolve(0, 3), Some(2.0));
+
+        assert_eq!(solution.resolve(1, 2), Some(2.0));
+        assert_eq!(solution.resolve(1, 3), Some(3.0));
+    }
+
+    #[test]
+    fn should_reject_inconsistent_system() {
+        let matrix = Matrix::from([[1.0, 1.0, 2.0], [1.0, 1.0, 5.0]]);
+
+        assert!(solve_gauss_jordan(&matrix, 2).is_none());
+    }
+
+    #[test]
+    fn should_reject_inconsistent_second_rhs() {
+        let matrix = Matrix::from([[1.0, 1.0, 2.0, 4.0], [1.0, 1.0, 2.0, 8.0]]);
+
+        assert!(solve_gauss_jordan(&matrix, 2).is_none());
+    }
+
+    #[test]
+    fn should_not_modify_original_matrix() {
+        let matrix = Matrix::from([[2.0, 4.0, 10.0], [4.0, 2.0, 8.0]]);
+
+        let original = matrix.clone();
+
+        solve_gauss_jordan(&matrix, 2).unwrap();
+
+        assert_eq!(matrix, original);
+    }
+
+    #[test]
+    fn should_accept_underdetermined_system() {
+        let matrix = Matrix::from([[1.0, 1.0, 4.0], [2.0, 2.0, 8.0]]);
+
+        let solution = solve_gauss_jordan(&matrix, 2).unwrap();
+
+        assert_eq!(solution.resolve(0, 2), None);
+        assert_eq!(solution.resolve(1, 2), None);
     }
 }
