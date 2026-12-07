@@ -1,5 +1,6 @@
 use crate::algebra::EPSILON;
 use crate::algebra::matrix::Matrix;
+use std::ops::Range;
 
 pub fn solve_gaussian(
     matrix: &Matrix<f64>,
@@ -68,7 +69,7 @@ pub(super) fn is_consistent(matrix: &Matrix<f64>, variable_cols: usize, rhs_col:
         row[..variable_cols]
             .iter()
             .all(|cell| cell.abs() <= EPSILON)
-            && row[rhs_col].abs() >= EPSILON
+            && row[rhs_col].abs() > EPSILON
     })
 }
 
@@ -85,9 +86,21 @@ fn find_pivot(matrix: &Matrix<f64>, start_row: usize, col: usize) -> Option<usiz
 }
 
 fn eliminate_below(matrix: &mut Matrix<f64>, pivot_row: usize, pivot_col: usize) {
+    eliminate(matrix, pivot_row, pivot_col, (pivot_row + 1)..matrix.rows());
+}
+
+pub(super) fn eliminate(
+    matrix: &mut Matrix<f64>,
+    pivot_row: usize,
+    pivot_col: usize,
+    row_range: Range<usize>,
+) {
     let pivot = matrix[(pivot_row, pivot_col)];
-    for row in (pivot_row + 1)..matrix.rows() {
+    for row in row_range {
         let cell = matrix[(row, pivot_col)];
+        if cell == 0.0 {
+            continue;
+        }
         let factor = -cell / pivot;
         matrix.add_scaled_row(row, pivot_row, factor);
     }

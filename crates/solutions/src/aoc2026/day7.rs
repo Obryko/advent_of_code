@@ -136,7 +136,7 @@ impl Solver {
         let mut matrix = Matrix::new(self.constraints.len(), variable_cols + 2, 0.0_f64);
 
         for (row, constraint) in self.constraints.iter().enumerate() {
-            constraint.write_equation(matrix.row_mut(row), &columns);
+            constraint.write_equation(matrix.row_mut(row), columns);
         }
 
         matrix
@@ -144,11 +144,11 @@ impl Solver {
 
     fn resolve(&self, name: &str) -> Option<Point> {
         let columns = self.build_columns();
+        let variable_col = *columns.get(name)?;
 
         let variable_cols = columns.len();
         let solution = solve_gauss_jordan(&self.build_matrix(&columns), variable_cols)?;
 
-        let variable_col = *columns.get(name)?;
         solution
             .resolve(variable_col, variable_cols)
             .zip(solution.resolve(variable_col, variable_cols + 1))

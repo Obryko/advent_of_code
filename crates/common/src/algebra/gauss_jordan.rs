@@ -1,5 +1,5 @@
 use crate::algebra::EPSILON;
-use crate::algebra::gaussian::{gaussian_elimination, is_consistent};
+use crate::algebra::gaussian::{eliminate, gaussian_elimination, is_consistent};
 use crate::algebra::matrix::Matrix;
 
 #[must_use]
@@ -9,7 +9,7 @@ pub fn solve_gauss_jordan(
 ) -> Option<GaussJordanSolution> {
     let mut matrix = matrix.clone();
     let pivots = gauss_jordan_elimination(&mut matrix, variable_cols);
-    if !is_consistent(&matrix, variable_cols, pivots.len()) {
+    if !(variable_cols..matrix.cols()).all(|rhs| is_consistent(&matrix, variable_cols, rhs)) {
         return None;
     }
 
@@ -29,6 +29,13 @@ pub struct GaussJordanSolution {
 impl GaussJordanSolution {
     #[must_use]
     pub fn resolve(&self, variable_col: usize, rhs_col: usize) -> Option<f64> {
+        if variable_col >= self.variable_cols
+            || rhs_col < self.variable_cols
+            || rhs_col >= self.matrix.cols()
+        {
+            return None;
+        }
+
         let &pivot = self.pivots.iter().find(|(_, col)| col == &variable_col)?;
 
         if !self
@@ -61,12 +68,7 @@ pub fn gauss_jordan_elimination(
 }
 
 fn eliminate_above(matrix: &mut Matrix<f64>, pivot_row: usize, pivot_col: usize) {
-    let pivot = matrix[(pivot_row, pivot_col)];
-    for row in 0..pivot_row {
-        let cell = matrix[(row, pivot_col)];
-        let factor = -cell / pivot;
-        matrix.add_scaled_row(row, pivot_row, factor);
-    }
+    eliminate(matrix, pivot_row, pivot_col, 0..pivot_row);
 }
 
 #[cfg(test)]
