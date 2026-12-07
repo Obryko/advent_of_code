@@ -1,52 +1,114 @@
+use aoc_common::algebra::gauss_jordan::{gauss_jordan_elimination, resolve_variable};
+use aoc_common::algebra::matrix::Matrix;
 use aoc_common::point::Point;
-use aoc_common::search::dfs::postorder::dfs_postorder;
 use aoc_common::vector::Vector2;
 use aoc_toolkit::core::Day;
 use std::collections::HashMap;
 use std::str::FromStr;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-enum Location {
-    Absolute(Point),
-    Relative(String, Vector2),
-    Between(String, String),
+enum Constraint {
+    Absolute {
+        name: String,
+        position: Point,
+    },
+    Relative {
+        name: String,
+        reference: String,
+        offset: Vector2,
+    },
+    Between {
+        name: String,
+        first: String,
+        second: String,
+    },
 }
 
-impl Location {
-    fn dependencies(&self) -> Vec<&str> {
+impl Constraint {
+    fn participants(&self) -> impl Iterator<Item = &str> {
         match self {
-            Self::Absolute(_) => vec![],
-            Self::Relative(name, _) => vec![name],
-            Self::Between(a, b) => vec![a, b],
+            Self::Absolute { name, position: _ } => [Some(name.as_str()), None, None],
+            Self::Relative {
+                name,
+                reference,
+                offset: _,
+            } => [Some(name.as_str()), Some(reference.as_str()), None],
+            Self::Between {
+                name,
+                first,
+                second,
+            } => [
+                Some(name.as_str()),
+                Some(first.as_str()),
+                Some(second.as_str()),
+            ],
         }
+        .into_iter()
+        .flatten()
     }
 
-    fn resolve(&self, resolved: &HashMap<&str, Point>) -> Point {
+    fn write_equation(&self, row: &mut [f64], columns: &HashMap<&str, usize>) {
+        let rhs_x = columns.len();
+        let rhs_y = rhs_x + 1;
         match self {
-            Self::Absolute(point) => *point,
-            Self::Relative(name, vector) => *resolved.get(name.as_str()).unwrap() + *vector,
-            Self::Between(a, b) => resolved
-                .get(a.as_str())
-                .zip(resolved.get(b.as_str()))
-                .map(|(a, b)| a.midpoint(*b))
-                .unwrap(),
+            Constraint::Absolute { name, position } => {
+                let col = columns[name.as_str()];
+                row[columns[name.as_str()]] += 1.0;
+                row[rhs_x] = position.x as f64;
+                row[rhs_y] = position.y as f64;
+            }
+            Constraint::Relative {
+                name,
+                reference,
+                offset,
+            } => {
+                row[columns[name.as_str()]] += 1.0;
+                row[columns[reference.as_str()]] -= 1.0;
+                row[rhs_x] = offset.x as f64;
+                row[rhs_y] = offset.y as f64;
+            }
+            Constraint::Between {
+                name,
+                first,
+                second,
+            } => {
+                row[columns[name.as_str()]] += 2.0;
+                row[columns[first.as_str()]] -= 1.0;
+                row[columns[second.as_str()]] -= 1.0;
+                row[rhs_x] = 0f64;
+                row[rhs_y] = 0f64;
+            }
         }
     }
 }
 
-impl FromStr for Location {
+impl FromStr for Constraint {
     type Err = ();
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let tokens: Vec<_> = s.split_whitespace().collect();
 
         match tokens.as_slice() {
-            ["at", point] => point.parse().map(Self::Absolute).map_err(|_| ()),
-            [offset, "from", name] => offset
+            [name, "is", "at", point] => point
                 .parse()
-                .map(|vector| Self::Relative(name.to_string(), vector))
+                .map(|position| Self::Absolute {
+                    name: name.to_string(),
+                    position,
+                })
                 .map_err(|_| ()),
-            ["between", a, "and", b] => Ok(Self::Between(a.to_string(), b.to_string())),
+            [name, "is", offset, "from", reference] => offset
+                .parse()
+                .map(|offset| Self::Relative {
+                    name: name.to_string(),
+                    reference: reference.to_string(),
+                    offset,
+                })
+                .map_err(|_| ()),
+            [name, "is", "between", first, "and", secound] => Ok(Self::Between {
+                name: name.to_string(),
+                first: first.to_string(),
+                second: secound.to_string(),
+            }),
             _ => Err(()),
         }
     }
@@ -54,42 +116,55 @@ impl FromStr for Location {
 
 #[derive(Default)]
 pub struct Solver {
-    locations: HashMap<String, Location>,
+    constraints: Vec<Constraint>,
 }
 
 impl Solver {
-    fn resolve(&self, value: &str) -> String {
-        let orders: Vec<&str> =
-            dfs_postorder(&value, |neighbor| self.locations[*neighbor].dependencies());
-        let mut resolved: HashMap<&str, Point> = HashMap::new();
-        for name in orders {
-            resolved.insert(name, self.locations[name].resolve(&resolved));
+    fn resolve(&self, name: &str) -> Option<Point> {
+        let mut columns = HashMap::new();
+
+        for constraint in &self.constraints {
+            for participant in constraint.participants() {
+                let next = columns.len();
+                columns.entry(participant).or_insert(next);
+            }
         }
-        resolved
-            .get(value)
-            .map_or_default(ToString::to_string)
-            .replace(['(', ')'], "")
+
+        let variable_cols = columns.len();
+        let rhs_x = variable_cols;
+        let rhs_y = variable_cols + 1;
+
+        let mut matrix = Matrix::new(self.constraints.len(), variable_cols + 2, 0.0_f64);
+
+        for (row, constraint) in self.constraints.iter().enumerate() {
+            constraint.write_equation(matrix.row_mut(row), &columns);
+        }
+
+        let pivots = gauss_jordan_elimination(&mut matrix, variable_cols);
+        let variable_col = columns[name];
+
+        let mut resolve =
+            |rhs| resolve_variable(&mut matrix, &*pivots, variable_cols, variable_col, rhs);
+
+        resolve(rhs_x).zip(resolve(rhs_y)).map(Point::from)
     }
 }
 
 impl Day for Solver {
     fn parse(&mut self, data: String) {
-        self.locations = data
+        self.constraints = data
             .lines()
-            .map(|line| {
-                let (name, instruction) = line.split_once(" is ").unwrap();
-
-                (name.to_owned(), instruction.parse::<Location>().unwrap())
-            })
-            .collect();
+            .map(str::parse::<Constraint>)
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
     }
 
     fn task1(&self) -> String {
-        self.resolve("SHOVEL")
+        self.resolve("SHOVEL").unwrap().to_string()
     }
 
     fn task2(&self) -> String {
-        self.resolve("X")
+        self.resolve("X").unwrap().to_string()
     }
 }
 #[cfg(test)]
@@ -103,6 +178,6 @@ mod tests {
     fn task1() {
         let mut solver = Solver::default();
         solver.parse(DATA.to_owned());
-        assert_eq!(solver.resolve("SHOVEL"), "10185,13797");
+        assert_eq!(solver.resolve("SHOVEL"), Some(Point::new(10185, 13797)));
     }
 }

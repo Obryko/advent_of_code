@@ -154,6 +154,11 @@ impl From<(i64, i64)> for Point {
         Self::new(x, y)
     }
 }
+impl From<(f64, f64)> for Point {
+    fn from((x, y): (f64, f64)) -> Self {
+        Self::new(x.round() as i64, y.round() as i64)
+    }
+}
 impl From<(i32, i32)> for Point {
     fn from((x, y): (i32, i32)) -> Self {
         Self::new(i64::from(x), i64::from(y))

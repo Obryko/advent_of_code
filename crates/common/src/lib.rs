@@ -1,5 +1,6 @@
 mod coordinates;
 pub use coordinates::ConversionError;
+pub mod algebra;
 pub mod direction;
 pub mod graph;
 pub mod grid;
