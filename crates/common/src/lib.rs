@@ -1,3 +1,5 @@
+extern crate core;
+
 mod coordinates;
 pub use coordinates::ConversionError;
 pub mod algebra;
