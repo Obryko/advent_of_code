@@ -4,16 +4,19 @@ use std::ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 use std::str::FromStr;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Vector2 {
-    pub x: i64,
-    pub y: i64,
+pub struct Vector2<T = i64> {
+    pub x: T,
+    pub y: T,
 }
 
-impl Vector2 {
-    pub const fn new(x: i64, y: i64) -> Self {
+impl<T> Vector2<T> {
+    #[must_use]
+    pub const fn new(x: T, y: T) -> Self {
         Vector2 { x, y }
     }
+}
 
+impl Vector2<i64> {
     #[must_use]
     pub const fn zero() -> Self {
         Vector2 { x: 0, y: 0 }
@@ -132,13 +135,13 @@ impl FromStr for Vector2 {
     }
 }
 
-impl From<(usize, usize)> for Vector2 {
+impl From<(usize, usize)> for Vector2<i64> {
     fn from((x, y): (usize, usize)) -> Self {
         Self::new(x as i64, y as i64)
     }
 }
-impl From<(i64, i64)> for Vector2 {
-    fn from((x, y): (i64, i64)) -> Self {
+impl<T> From<(T, T)> for Vector2<T> {
+    fn from((x, y): (T, T)) -> Self {
         Self::new(x, y)
     }
 }

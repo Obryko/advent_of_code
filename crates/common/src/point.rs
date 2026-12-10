@@ -6,17 +6,19 @@ use std::ops::{Add, AddAssign, Sub, SubAssign};
 use std::str::FromStr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Point {
-    pub x: i64,
-    pub y: i64,
+pub struct Point<T = i64> {
+    pub x: T,
+    pub y: T,
 }
 
-impl Point {
+impl<T> Point<T> {
     #[must_use]
-    pub fn new(x: i64, y: i64) -> Self {
+    pub fn new(x: T, y: T) -> Self {
         Self { x, y }
     }
+}
 
+impl Point<i64> {
     /// Origin point
     #[must_use]
     pub fn origin() -> Self {
@@ -216,7 +218,7 @@ mod tests {
 
     #[test]
     fn should_create_origin_point() {
-        let point = Point::origin();
+        let point = Point::<i64>::origin();
         assert_eq!(point.x, 0);
         assert_eq!(point.y, 0);
     }

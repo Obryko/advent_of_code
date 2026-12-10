@@ -226,6 +226,13 @@ impl<T> Grid<T> {
     pub fn indexed_iter(&self) -> impl Iterator<Item = (Point, &T)> {
         self.positions().zip(self.cells.iter())
     }
+    pub fn map<U>(&self, f: impl FnMut(&T) -> U) -> Grid<U> {
+        Grid {
+            width: self.width,
+            height: self.height,
+            cells: self.iter().map(f).collect(),
+        }
+    }
 }
 
 fn validate<T>(data: &[Vec<T>]) -> Result<(), GridError> {

@@ -12,12 +12,12 @@ description = "Advent of Code solutions"
 aoc-common = { path = "crates/common" }
 
 aoc-toolkit = {
-    path = "../aoc-toolkit",
+    version = "0.1.0-rc.1",
     default-features = false,
     features = ["runner"]
 }
 
 [workspace.lints]
-rust = {unsafe_code = "forbid" }
+rust = { unsafe_code = "forbid" }
 clippy = { all = { level = "warn", priority = -1 }, pedantic = { level = "warn", priority = -1 } }
 

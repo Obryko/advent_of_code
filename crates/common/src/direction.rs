@@ -1,16 +1,17 @@
 use crate::vector::Vector2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(u8)]
 pub enum Direction {
-    North,
-    East,
-    South,
-    West,
+    North = 0b0001,
+    East = 0b0010,
+    South = 0b0100,
+    West = 0b1000,
 }
 
 impl Direction {
     #[must_use]
-    pub fn all() -> [Direction; 4] {
+    pub const fn all() -> [Direction; 4] {
         [
             Direction::North,
             Direction::East,
@@ -20,7 +21,7 @@ impl Direction {
     }
 
     #[must_use]
-    pub fn delta(&self) -> Vector2 {
+    pub const fn delta(&self) -> Vector2 {
         match self {
             Direction::North => Vector2::new(0, -1),
             Direction::East => Vector2::new(1, 0),
@@ -30,13 +31,18 @@ impl Direction {
     }
 
     #[must_use]
-    pub fn opposite(&self) -> Direction {
+    pub const fn opposite(&self) -> Direction {
         match self {
             Direction::North => Direction::South,
             Direction::East => Direction::West,
             Direction::South => Direction::North,
             Direction::West => Direction::East,
         }
+    }
+
+    #[must_use]
+    pub const fn mask(self) -> u8 {
+        self as u8
     }
 }
 
@@ -125,5 +131,23 @@ mod tests {
                 Direction::West
             ]
         );
+    }
+
+    #[test]
+    fn should_have_disjoint_direction_masks() {
+        let directions = Direction::all();
+
+        for a in directions {
+            for b in directions {
+                assert_eq!(a.mask() & b.mask() != 0, a == b);
+            }
+        }
+    }
+
+    #[test]
+    fn should_have_exactly_one_bit_per_direction() {
+        for direction in Direction::all() {
+            assert_eq!(direction.mask().count_ones(), 1);
+        }
     }
 }

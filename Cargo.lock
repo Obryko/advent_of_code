@@ -70,7 +70,9 @@ dependencies = [
 
 [[package]]
 name = "aoc-toolkit"
-version = "0.1.0-alpha.5"
+version = "0.1.0-rc.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a8d0c9e008c117bbbc6fa796ce5c3d25429d0b11bc687abeaf6d11a62b597c07"
 dependencies = [
  "clap",
  "serde",
