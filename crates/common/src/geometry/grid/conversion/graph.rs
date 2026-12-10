@@ -1,6 +1,6 @@
+use crate::geometry::grid::Grid;
+use crate::geometry::point::Point;
 use crate::graph::{Graph, GraphKind};
-use crate::grid::Grid;
-use crate::point::Point;
 use crate::search::bfs::bfs;
 use std::collections::HashSet;
 use std::hash::Hash;
@@ -189,8 +189,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::{GridConversionError, determine_dimensions};
+    use crate::geometry::grid::Grid;
     use crate::graph::Graph;
-    use crate::grid::Grid;
     use std::collections::HashSet;
     use std::hash::Hash;
 

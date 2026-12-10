@@ -1,9 +1,8 @@
-use std::fmt::{Debug, Formatter};
-use aoc_common::direction::Direction;
-use aoc_common::grid::Grid;
-use aoc_common::point::Point;
+use aoc_common::geometry::direction::Direction;
+use aoc_common::geometry::grid::Grid;
+use aoc_common::geometry::point::Point;
 use aoc_toolkit::core::Day;
-
+use std::fmt::{Debug, Formatter};
 
 #[derive(Debug, PartialEq)]
 enum PipeType {
@@ -48,28 +47,30 @@ impl Pipe {
             'F' => Self::new(PipeType::Curved(Direction::South, Direction::East)),
             '.' => Self::new(PipeType::Ground),
             'S' => Self::new(PipeType::Start),
-            _ => panic!("Invalid direction")
+            _ => panic!("Invalid direction"),
         }
     }
 
     fn has_connection(&self, direction: Direction) -> bool {
         match &self.pipe_type {
-            PipeType::Straight(first, second) | PipeType::Curved(first, second) => *first == direction || *second == direction,
-            _ => false
+            PipeType::Straight(first, second) | PipeType::Curved(first, second) => {
+                *first == direction || *second == direction
+            }
+            _ => false,
         }
     }
     fn get_connection(&self, direction: Direction) -> Direction {
         match &self.pipe_type {
             PipeType::Straight(a, b) | PipeType::Curved(a, b) if *a == direction => *b,
             PipeType::Straight(a, b) | PipeType::Curved(a, b) if *b == direction => *a,
-            _ => panic!("Cannot move on this type")
+            _ => panic!("Cannot move on this type"),
         }
     }
 
     fn get_directions(&self) -> (Direction, Direction) {
         match &self.pipe_type {
             PipeType::Straight(a, b) | PipeType::Curved(a, b) => (*a, *b),
-            _ => panic!("Cannot move on this type")
+            _ => panic!("Cannot move on this type"),
         }
     }
 }
@@ -87,12 +88,16 @@ impl Debug for Solver {
 
 impl Solver {
     fn get_start_position(&self) -> Point {
-        self.data.positions().find(|point| self.data.get(*point).is_some_and(|pipe| pipe.is_start)).unwrap()
+        self.data
+            .positions()
+            .find(|point| self.data.get(*point).is_some_and(|pipe| pipe.is_start))
+            .unwrap()
     }
     fn set_start_type(&mut self) {
         let point = self.get_start_position();
         let has_direction = |direction: Direction| -> bool {
-            self.data.get(point + direction.delta())
+            self.data
+                .get(point + direction.delta())
                 .is_some_and(|pipe| pipe.has_connection(direction.opposite()))
         };
 
@@ -108,7 +113,7 @@ impl Solver {
             (true, false, true, false) => PipeType::Curved(Direction::North, Direction::West),
             (false, true, false, true) => PipeType::Curved(Direction::South, Direction::East),
             (false, true, true, false) => PipeType::Curved(Direction::South, Direction::West),
-            _ => panic!("Invalid pipe type")
+            _ => panic!("Invalid pipe type"),
         };
         let pipe = self.data.get_mut(point).unwrap();
         pipe.pipe_type = pipe_type;
@@ -126,7 +131,9 @@ impl Solver {
             point += current_direction.delta();
             current_direction = current_direction.opposite();
             current_pipe = self.data.get(point).unwrap();
-            if current_pipe.is_start { break; }
+            if current_pipe.is_start {
+                break;
+            }
         }
         vertices
     }
@@ -136,8 +143,12 @@ fn is_point_in_polygon(point: Point, vertices: &[Point]) -> bool {
     let mut is_inside = false;
     let mut j = vertices.len() - 1;
     for i in 0..vertices.len() {
-        if (vertices[i].y > point.y) != (vertices[j].y > point.y) &&
-            point.x < (vertices[j].x - vertices[i].x) * (point.y - vertices[i].y) / (vertices[j].y - vertices[i].y) + vertices[i].x {
+        if (vertices[i].y > point.y) != (vertices[j].y > point.y)
+            && point.x
+                < (vertices[j].x - vertices[i].x) * (point.y - vertices[i].y)
+                    / (vertices[j].y - vertices[i].y)
+                    + vertices[i].x
+        {
             is_inside = !is_inside;
         }
         j = i;
@@ -147,9 +158,12 @@ fn is_point_in_polygon(point: Point, vertices: &[Point]) -> bool {
 
 impl Day for Solver {
     fn parse(&mut self, data: String) {
-        self.data = data.lines().map(|line| {
-            line.chars().map(Pipe::from_char).collect::<Vec<_>>()
-        }).collect::<Vec<Vec<_>>>().try_into().unwrap();
+        self.data = data
+            .lines()
+            .map(|line| line.chars().map(Pipe::from_char).collect::<Vec<_>>())
+            .collect::<Vec<Vec<_>>>()
+            .try_into()
+            .unwrap();
         self.set_start_type();
     }
 

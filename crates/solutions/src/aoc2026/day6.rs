@@ -1,8 +1,8 @@
+use aoc_common::geometry::grid::Grid;
+use aoc_common::geometry::point::Point;
+use aoc_common::geometry::vector::Vector2;
 use aoc_common::graph::Graph;
-use aoc_common::grid::Grid;
-use aoc_common::point::Point;
 use aoc_common::search::bfs::multi_source_bfs;
-use aoc_common::vector::Vector2;
 use aoc_toolkit::core::Day;
 use std::collections::HashMap;
 

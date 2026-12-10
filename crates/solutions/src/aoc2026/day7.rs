@@ -1,7 +1,7 @@
 use aoc_common::algebra::gauss_jordan::solve_gauss_jordan;
 use aoc_common::algebra::matrix::Matrix;
-use aoc_common::point::Point;
-use aoc_common::vector::Vector2;
+use aoc_common::geometry::point::Point;
+use aoc_common::geometry::vector::Vector2;
 use aoc_toolkit::core::Day;
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -142,7 +142,7 @@ impl Solver {
         matrix
     }
 
-    fn resolve(&self, name: &str) -> Option<Point> {
+    fn resolve(&self, name: &str) -> Option<Point<f64>> {
         let columns = self.build_columns();
         let variable_col = *columns.get(name)?;
 
@@ -184,6 +184,9 @@ mod tests {
     fn task1() {
         let mut solver = Solver::default();
         solver.parse(DATA.to_owned());
-        assert_eq!(solver.resolve("SHOVEL"), Some(Point::new(10185, 13797)));
+        assert_eq!(
+            solver.resolve("SHOVEL"),
+            Some(Point::new(10185f64, 13797f64))
+        );
     }
 }

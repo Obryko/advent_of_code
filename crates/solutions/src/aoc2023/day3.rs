@@ -1,12 +1,12 @@
-use std::collections::HashSet;
-use aoc_common::grid::Grid;
-use aoc_common::point::Point;
+use aoc_common::geometry::grid::Grid;
+use aoc_common::geometry::point::Point;
 use aoc_toolkit::core::Day;
+use std::collections::HashSet;
 
 #[derive(Debug, PartialEq, Eq, Hash, Copy, Clone)]
-struct SignWithPosition{
+struct SignWithPosition {
     sign: char,
-    position: Point
+    position: Point,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -24,7 +24,10 @@ fn check_neighbors_in_grid(grid: &Grid<char>, point: Point) -> HashSet<SignWithP
             continue;
         };
         if !value.is_ascii_digit() && *value != '.' {
-            neighbors.insert(SignWithPosition{sign: *value, position: neighbor});
+            neighbors.insert(SignWithPosition {
+                sign: *value,
+                position: neighbor,
+            });
         }
     }
     neighbors
@@ -32,7 +35,10 @@ fn check_neighbors_in_grid(grid: &Grid<char>, point: Point) -> HashSet<SignWithP
 
 impl Day for Solver {
     fn parse(&mut self, data: String) {
-        let rows = data.lines().map(|line| line.chars().collect::<Vec<char>>()).collect::<Vec<Vec<char>>>();
+        let rows = data
+            .lines()
+            .map(|line| line.chars().collect::<Vec<char>>())
+            .collect::<Vec<Vec<char>>>();
         let grid = Grid::try_from(rows.as_slice()).unwrap();
         let mut res: Vec<NumberSign> = Vec::new();
         for (row_index, row) in rows.iter().enumerate() {
@@ -47,7 +53,8 @@ impl Day for Solver {
                     }
                     continue;
                 }
-                let neighbors = check_neighbors_in_grid(&grid, (col_index as i32, row_index as i32).into());
+                let neighbors =
+                    check_neighbors_in_grid(&grid, (col_index as i32, row_index as i32).into());
                 num.push(*col);
                 signs.extend(neighbors);
             }
@@ -60,29 +67,44 @@ impl Day for Solver {
     }
 
     fn task1(&self) -> String {
-        self.data.iter()
+        self.data
+            .iter()
             .filter(|sign| !sign.1.is_empty())
             .map(|sign| sign.0)
-            .sum::<i32>().to_string()
+            .sum::<i32>()
+            .to_string()
     }
 
     fn task2(&self) -> String {
         self.data
             .iter()
-            .filter(|number_sign| number_sign.1.iter().any(|sign_with_position| sign_with_position.sign == '*'))
+            .filter(|number_sign| {
+                number_sign
+                    .1
+                    .iter()
+                    .any(|sign_with_position| sign_with_position.sign == '*')
+            })
             .flat_map(|number_sign| number_sign.1.iter())
             .collect::<HashSet<_>>()
             .iter()
             .map(|sign| {
-                let gears = self.data.iter()
-                    .filter(|number_sign|
-                        number_sign.1.iter().any(|other| sign.position == other.position))
-                    .map(|number_sign| number_sign.0).collect::<Vec<i32>>();
+                let gears = self
+                    .data
+                    .iter()
+                    .filter(|number_sign| {
+                        number_sign
+                            .1
+                            .iter()
+                            .any(|other| sign.position == other.position)
+                    })
+                    .map(|number_sign| number_sign.0)
+                    .collect::<Vec<i32>>();
                 if gears.len() != 2 {
                     return 0;
                 }
                 gears.iter().product::<i32>()
-            }).sum::<i32>()
+            })
+            .sum::<i32>()
             .to_string()
     }
 }

@@ -1,8 +1,10 @@
 use crate::ConversionError;
-use crate::coordinates::{parse_coordinates, parse_coordinates_sep};
-use crate::vector::Vector2;
+use crate::geometry::coordinates::{Coordinate, parse_coordinates, parse_coordinates_sep};
+use crate::geometry::vector::Vector2;
+use crate::numeric::Midpoint;
+use num_traits::{Signed, Zero};
 use std::fmt::{Display, Formatter};
-use std::ops::{Add, AddAssign, Sub, SubAssign};
+use std::ops::{Add, AddAssign, Neg, Sub, SubAssign};
 use std::str::FromStr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -18,55 +20,64 @@ impl<T> Point<T> {
     }
 }
 
-impl Point<i64> {
+impl<T: Zero> Point<T> {
     /// Origin point
     #[must_use]
     pub fn origin() -> Self {
-        Self::new(0, 0)
+        Self::new(T::zero(), T::zero())
     }
+}
 
+impl<T: Copy + Signed> Point<T> {
     /// Manhattan distance between two points
     #[must_use]
-    pub fn manhattan_distance(&self, other: Self) -> i64 {
+    pub fn manhattan_distance(&self, other: Self) -> T {
         (self.x - other.x).abs() + (self.y - other.y).abs()
     }
 
     /// 4 Neighbors of a point
     #[must_use]
     pub fn neighbors4(&self) -> [Self; 4] {
+        let one = T::one();
+
         [
-            Self::new(self.x, self.y - 1),
-            Self::new(self.x + 1, self.y),
-            Self::new(self.x, self.y + 1),
-            Self::new(self.x - 1, self.y),
+            Self::new(self.x, self.y - one),
+            Self::new(self.x + one, self.y),
+            Self::new(self.x, self.y + one),
+            Self::new(self.x - one, self.y),
         ]
     }
 
     /// 8 Neighbors of a point
     #[must_use]
     pub fn neighbors8(&self) -> [Self; 8] {
+        let one = T::one();
         let neighbors4 = self.neighbors4();
 
         [
             neighbors4[0],
-            Self::new(self.x + 1, self.y - 1),
+            Self::new(self.x + one, self.y - one),
             neighbors4[1],
-            Self::new(self.x + 1, self.y + 1),
+            Self::new(self.x + one, self.y + one),
             neighbors4[2],
-            Self::new(self.x - 1, self.y + 1),
+            Self::new(self.x - one, self.y + one),
             neighbors4[3],
-            Self::new(self.x - 1, self.y - 1),
+            Self::new(self.x - one, self.y - one),
         ]
     }
+}
 
+impl<T: Copy + Neg<Output = T>> Point<T> {
     #[must_use]
     pub fn rotate_90(&self) -> Self {
         Self::new(-self.y, self.x)
     }
+
     #[must_use]
     pub fn rotate_180(&self) -> Self {
         Self::new(-self.x, -self.y)
     }
+
     #[must_use]
     pub fn rotate_270(&self) -> Self {
         Self::new(self.y, -self.x)
@@ -76,61 +87,80 @@ impl Point<i64> {
     pub fn reflect_x(&self) -> Self {
         Self::new(self.x, -self.y)
     }
+
     #[must_use]
     pub fn reflect_y(&self) -> Self {
         Self::new(-self.x, self.y)
     }
-
-    #[must_use]
-    pub fn midpoint(self, other: Self) -> Self {
-        Point::new(
-            i64::midpoint(self.x, other.x),
-            i64::midpoint(self.y, other.y),
-        )
-    }
-
-    pub fn from_str_sep(input: &str, sep: &str) -> Result<Self, ConversionError> {
-        parse_coordinates_sep(input, sep).map(Self::from)
-    }
 }
 
-impl Add<Vector2> for Point {
+impl<T: Midpoint> Point<T> {
+    #[must_use]
+    pub fn midpoint(self, other: Self) -> Self {
+        Self::new(self.x.midpoint(other.x), self.y.midpoint(other.y))
+    }
+}
+impl<T: Add<Output = T>> Add<Vector2<T>> for Point<T> {
     type Output = Self;
 
-    fn add(self, rhs: Vector2) -> Self::Output {
+    fn add(self, rhs: Vector2<T>) -> Self {
         Self::new(self.x + rhs.x, self.y + rhs.y)
     }
 }
 
-impl Sub<Vector2> for Point {
+impl<T: Sub<Output = T>> Sub<Vector2<T>> for Point<T> {
     type Output = Self;
 
-    fn sub(self, rhs: Vector2) -> Self::Output {
+    fn sub(self, rhs: Vector2<T>) -> Self {
         Self::new(self.x - rhs.x, self.y - rhs.y)
     }
 }
 
-impl Sub<Point> for Point {
-    type Output = Vector2;
+impl<T: Sub<Output = T>> Sub for Point<T> {
+    type Output = Vector2<T>;
 
-    fn sub(self, rhs: Point) -> Self::Output {
+    fn sub(self, rhs: Self) -> Self::Output {
         Vector2::new(self.x - rhs.x, self.y - rhs.y)
     }
 }
 
-impl AddAssign<Vector2> for Point {
-    fn add_assign(&mut self, rhs: Vector2) {
-        *self = *self + rhs;
+impl<T: AddAssign> AddAssign<Vector2<T>> for Point<T> {
+    fn add_assign(&mut self, rhs: Vector2<T>) {
+        self.x += rhs.x;
+        self.y += rhs.y;
     }
 }
 
-impl SubAssign<Vector2> for Point {
-    fn sub_assign(&mut self, rhs: Vector2) {
-        *self = *self - rhs;
+impl<T: SubAssign> SubAssign<Vector2<T>> for Point<T> {
+    fn sub_assign(&mut self, rhs: Vector2<T>) {
+        self.x -= rhs.x;
+        self.y -= rhs.y;
     }
 }
 
-impl FromStr for Point {
+impl Point<usize> {
+    #[must_use]
+    pub fn checked_translate(self, delta: Vector2<isize>) -> Option<Self> {
+        Some(Self::new(
+            self.x.checked_add_signed(delta.x)?,
+            self.y.checked_add_signed(delta.y)?,
+        ))
+    }
+}
+impl<T: FromStr> Coordinate<T> for Point<T> {
+    fn from_str_sep(input: &str, sep: &str) -> Result<Self, ConversionError> {
+        parse_coordinates_sep(input, sep).map(Self::from)
+    }
+    fn from_str_pair(x: &str, y: &str) -> Result<Self, ConversionError> {
+        parse_coordinates(x, y).map(Self::from)
+    }
+
+    fn from_str_pairs((x, y): (&str, &str)) -> Result<Self, ConversionError> {
+        Self::from_str_pair(x, y)
+    }
+}
+
+impl<T: FromStr> FromStr for Point<T> {
     type Err = ConversionError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
@@ -138,40 +168,18 @@ impl FromStr for Point {
     }
 }
 
-impl TryFrom<(&str, &str)> for Point {
-    type Error = ConversionError;
-
-    fn try_from((x, y): (&str, &str)) -> Result<Self, Self::Error> {
-        parse_coordinates(x, y).map(Self::from)
-    }
-}
-
-impl From<(usize, usize)> for Point {
-    fn from((x, y): (usize, usize)) -> Self {
-        Self::new(x as i64, y as i64)
-    }
-}
-impl From<(i64, i64)> for Point {
-    fn from((x, y): (i64, i64)) -> Self {
+impl<T> From<(T, T)> for Point<T> {
+    fn from((x, y): (T, T)) -> Self {
         Self::new(x, y)
     }
 }
-impl From<(f64, f64)> for Point {
-    fn from((x, y): (f64, f64)) -> Self {
-        Self::new(x.round() as i64, y.round() as i64)
-    }
-}
-impl From<(i32, i32)> for Point {
-    fn from((x, y): (i32, i32)) -> Self {
-        Self::new(i64::from(x), i64::from(y))
-    }
-}
 
-impl Display for Point {
-    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+impl<T: Display> Display for Point<T> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "({},{})", self.x, self.y)
     }
 }
+
 impl TryFrom<Point> for (usize, usize) {
     type Error = ConversionError;
 
@@ -203,6 +211,27 @@ impl TryFrom<Point> for (i32, i32) {
                 target: "i32",
             })?,
         ))
+    }
+}
+
+impl<T> Point<T> {
+    pub fn try_cast<U>(self) -> Result<Point<U>, T::Error>
+    where
+        T: TryInto<U>,
+    {
+        Ok(Point::new(self.x.try_into()?, self.y.try_into()?))
+    }
+}
+
+impl From<(usize, usize)> for Point<i64> {
+    fn from((x, y): (usize, usize)) -> Self {
+        Self::new(x as i64, y as i64)
+    }
+}
+
+impl From<(i32, i32)> for Point<i64> {
+    fn from((x, y): (i32, i32)) -> Self {
+        Self::new(i64::from(x), i64::from(y))
     }
 }
 
@@ -401,5 +430,56 @@ mod tests {
             res.unwrap_err().to_string(),
             "cannot convert `-1` to `usize`"
         );
+    }
+
+    #[test]
+    fn should_create_unsigned_point() {
+        let point = Point::<usize>::new(2, 3);
+
+        assert_eq!(point.x, 2usize);
+        assert_eq!(point.y, 3usize);
+    }
+
+    #[test]
+    fn should_translate_unsigned_point() {
+        let point = Point::<usize>::new(5, 5);
+        let delta = Vector2::<isize>::new(-3, 2);
+
+        assert_eq!(point.checked_translate(delta), Some(Point::new(2, 7)),);
+    }
+
+    #[test]
+    fn should_reject_unsigned_translation_underflow() {
+        let point = Point::<usize>::origin();
+        let delta = Vector2::<isize>::new(-1, 0);
+
+        assert_eq!(point.checked_translate(delta), None);
+    }
+
+    #[test]
+    fn should_reject_unsigned_translation_overflow() {
+        let point = Point::<usize>::new(usize::MAX, 0);
+
+        assert_eq!(point.checked_translate(Vector2::new(1, 0)), None,);
+    }
+
+    #[test]
+    fn should_parse_float_point() {
+        let point: Point<f64> = "1.5,2.5".parse().unwrap();
+
+        assert_eq!(point, Point::new(1.5, 2.5));
+    }
+
+    #[test]
+    fn should_reject_negative_unsigned_coordinate() {
+        assert!("-1,2".parse::<Point<usize>>().is_err());
+    }
+
+    #[test]
+    fn should_calculate_midpoint_without_overflow() {
+        let a = Point::new(i64::MAX, i64::MAX);
+        let b = Point::new(i64::MAX - 2, i64::MAX - 2);
+
+        assert_eq!(a.midpoint(b), Point::new(i64::MAX - 1, i64::MAX - 1),);
     }
 }

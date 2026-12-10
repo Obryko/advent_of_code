@@ -1,6 +1,6 @@
-use aoc_common::grid::Grid;
-use aoc_common::point::Point;
-use aoc_common::rectangle::Rectangle;
+use aoc_common::geometry::grid::Grid;
+use aoc_common::geometry::point::Point;
+use aoc_common::geometry::rectangle::Rectangle;
 use aoc_toolkit::core::Day;
 use std::str::FromStr;
 
@@ -53,16 +53,7 @@ impl FromStr for Instruction {
         let rectangle = area
             .trim()
             .split_once(" through ")
-            .map(|(from, to)| {
-                (
-                    from.split_once(',')
-                        .map(|s| Point::try_from(s).unwrap())
-                        .unwrap(),
-                    to.split_once(',')
-                        .map(|s| Point::try_from(s).unwrap())
-                        .unwrap(),
-                )
-            })
+            .map(|(from, to)| (Point::from_str(from).unwrap(), Point::from_str(to).unwrap()))
             .map(Rectangle::from)
             .unwrap();
 

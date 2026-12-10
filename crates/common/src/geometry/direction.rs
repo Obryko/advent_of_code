@@ -1,4 +1,4 @@
-use crate::vector::Vector2;
+use crate::geometry::vector::Vector2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]

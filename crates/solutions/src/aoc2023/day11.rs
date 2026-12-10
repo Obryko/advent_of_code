@@ -1,7 +1,7 @@
-use std::fmt::{Debug, Display, Formatter};
-use aoc_common::grid::Grid;
-use aoc_common::point::Point;
+use aoc_common::geometry::grid::Grid;
+use aoc_common::geometry::point::Point;
 use aoc_toolkit::core::Day;
+use std::fmt::{Debug, Display, Formatter};
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 enum Space {
@@ -11,7 +11,7 @@ enum Space {
 
 impl Display for Space {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-       match self {
+        match self {
             Space::Empty => write!(f, "."),
             Space::Galaxy(i) => write!(f, "{i}"),
         }
@@ -23,7 +23,7 @@ impl Space {
         match char {
             '.' => Self::Empty,
             '#' => Self::Galaxy(galaxy_index),
-            _ => panic!("Wrong type of space!")
+            _ => panic!("Wrong type of space!"),
         }
     }
 }
@@ -39,20 +39,20 @@ impl Display for Solver {
     }
 }
 
-
 impl Solver {
-
     fn empty_rows(&self) -> Vec<usize> {
         (0..self.data.height())
             .filter(|&y| {
                 (0..self.data.width()).all(|x| self.data.get((x, y).into()) == Some(&Space::Empty))
-            }).collect()
+            })
+            .collect()
     }
     fn empty_columns(&self) -> Vec<usize> {
         (0..self.data.width())
             .filter(|&x| {
                 (0..self.data.height()).all(|y| self.data.get((x, y).into()) == Some(&Space::Empty))
-            }).collect()
+            })
+            .collect()
     }
 
     fn distance_between(
@@ -94,49 +94,40 @@ impl Solver {
         let galaxies = self
             .data
             .positions()
-            .filter(|&point| {
-                matches!(
-                self.data.get(point),
-                Some(Space::Galaxy(_))
-            )
-            })
+            .filter(|&point| matches!(self.data.get(point), Some(Space::Galaxy(_))))
             .collect::<Vec<_>>();
 
         galaxies
             .iter()
             .enumerate()
             .flat_map(|(i, start)| {
-                galaxies
-                    .iter()
-                    .skip(i + 1)
-                    .map(move |end| {
-                        self.distance_between(
-                            *start,
-                            *end,
-                            expansion_factor,
-                            empty_rows,
-                            empty_columns,
-                        )
-                    })
+                galaxies.iter().skip(i + 1).map(move |end| {
+                    self.distance_between(*start, *end, expansion_factor, empty_rows, empty_columns)
+                })
             })
             .sum()
     }
 }
 
-
 impl Day for Solver {
     fn parse(&mut self, data: String) {
         let mut galaxy_index = 1;
-        self.data = data.lines()
-            .map(|line| line.chars()
-                .map(|char| {
-                    let space = Space::new(char, galaxy_index);
-                    if space == Space::Galaxy(galaxy_index) {
-                        galaxy_index += 1;
-                    }
-                    space
-                }).collect::<Vec<Space>>())
-            .collect::<Vec<Vec<Space>>>().try_into().unwrap();
+        self.data = data
+            .lines()
+            .map(|line| {
+                line.chars()
+                    .map(|char| {
+                        let space = Space::new(char, galaxy_index);
+                        if space == Space::Galaxy(galaxy_index) {
+                            galaxy_index += 1;
+                        }
+                        space
+                    })
+                    .collect::<Vec<Space>>()
+            })
+            .collect::<Vec<Vec<Space>>>()
+            .try_into()
+            .unwrap();
     }
 
     fn task1(&self) -> String {

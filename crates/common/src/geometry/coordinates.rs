@@ -1,7 +1,9 @@
 use std::error::Error;
 use std::fmt::{Display, Formatter};
+use std::str::FromStr;
 
-pub(crate) fn parse_coordinate(input: &str) -> Result<i64, ConversionError> {
+pub(crate) fn parse_coordinate<T: FromStr>(input: &str) -> Result<T, ConversionError> {
+    dbg!("parse_coordinate", input);
     input
         .trim()
         .parse()
@@ -10,11 +12,14 @@ pub(crate) fn parse_coordinate(input: &str) -> Result<i64, ConversionError> {
         })
 }
 
-pub(crate) fn parse_coordinates(x: &str, y: &str) -> Result<(i64, i64), ConversionError> {
+pub(crate) fn parse_coordinates<T: FromStr>(x: &str, y: &str) -> Result<(T, T), ConversionError> {
     Ok((parse_coordinate(x)?, parse_coordinate(y)?))
 }
 
-pub(crate) fn parse_coordinates_sep(input: &str, sep: &str) -> Result<(i64, i64), ConversionError> {
+pub(crate) fn parse_coordinates_sep<T: FromStr>(
+    input: &str,
+    sep: &str,
+) -> Result<(T, T), ConversionError> {
     let invalid_format = || ConversionError::InvalidFormat {
         input: input.to_owned(),
     };
@@ -61,4 +66,16 @@ impl Display for ConversionError {
             }
         }
     }
+}
+
+pub trait Coordinate<T: FromStr> {
+    fn from_str_sep(input: &str, sep: &str) -> Result<Self, ConversionError>
+    where
+        Self: Sized;
+    fn from_str_pair(x: &str, y: &str) -> Result<Self, ConversionError>
+    where
+        Self: Sized;
+    fn from_str_pairs(input: (&str, &str)) -> Result<Self, ConversionError>
+    where
+        Self: Sized;
 }

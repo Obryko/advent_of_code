@@ -1,5 +1,5 @@
-use aoc_common::direction::Direction;
-use aoc_common::point::Point;
+use aoc_common::geometry::direction::Direction;
+use aoc_common::geometry::point::Point;
 use aoc_toolkit::core::Day;
 use std::collections::HashSet;
 

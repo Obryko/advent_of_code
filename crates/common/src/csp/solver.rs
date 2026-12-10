@@ -1,6 +1,6 @@
-use std::hash::Hash;
-
+use crate::csp::worklist::{HashWorklist, Worklist};
 use crate::search::backtracking::{SearchStep, backtrack};
+use std::hash::Hash;
 
 use super::constraint::{Constraint, ConstraintStatus, Contradiction};
 use super::domain::Domain;
@@ -33,15 +33,16 @@ pub trait CspProblem {
     fn dependencies(&self, state: &Self::State, variable: &Self::Variable) -> Self::Dependencies;
 }
 
-pub fn solve<P>(
+pub fn solve_with_worklist<P, W>(
     problem: &P,
     initial: P::State,
     constraints: &[&dyn Constraint<P::State>],
+    mut create_worklist: impl FnMut(&P::State) -> W,
 ) -> Option<P::State>
 where
     P: CspProblem,
     P::State: Clone,
-    P::Variable: Clone + Eq + Hash,
+    W: Worklist<P::Variable>,
 {
     backtrack(initial, &mut |state| {
         if problem
@@ -51,7 +52,8 @@ where
             return SearchStep::Reject;
         }
 
-        let worklist = problem.variables(state).collect();
+        let mut worklist = create_worklist(state);
+        worklist.extend(problem.variables(state));
 
         let propagation = propagate(
             state,
@@ -110,6 +112,19 @@ where
 
         SearchStep::Branch(branches)
     })
+}
+
+pub fn solve<P>(
+    problem: &P,
+    initial: P::State,
+    constraints: &[&dyn Constraint<P::State>],
+) -> Option<P::State>
+where
+    P: CspProblem,
+    P::State: Clone,
+    P::Variable: Clone + Eq + Hash,
+{
+    solve_with_worklist(problem, initial, constraints, |_| HashWorklist::new())
 }
 
 #[cfg(test)]

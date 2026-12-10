@@ -1,4 +1,4 @@
-use crate::point::Point;
+use crate::geometry::point::Point;
 use std::error::Error;
 use std::fmt::Display;
 use std::ops::{Index, IndexMut};

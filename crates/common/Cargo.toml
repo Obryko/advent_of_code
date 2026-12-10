@@ -10,3 +10,7 @@ workspace = true
 
 [dependencies]
 num-traits = "0.2.19"
+
+[[bench]]
+name = "worklist"
+harness = false

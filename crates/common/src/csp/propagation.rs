@@ -1,14 +1,13 @@
 use super::worklist::Worklist;
-use std::hash::Hash;
 
-pub fn propagate<S, V, E, I>(
+pub fn propagate<S, V, E, I, W>(
     state: &mut S,
-    mut worklist: Worklist<V>,
+    mut worklist: W,
     mut revise: impl FnMut(&mut S, &V) -> Result<bool, E>,
     mut dependencies: impl FnMut(&S, &V) -> I,
 ) -> Result<(), E>
 where
-    V: Clone + Eq + Hash,
+    W: Worklist<V>,
     I: IntoIterator<Item = V>,
 {
     while let Some(variable) = worklist.pop_front() {
@@ -25,6 +24,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::csp::worklist::HashWorklist;
 
     #[test]
     fn should_propagate_until_fixed_point() {
@@ -32,7 +32,7 @@ mod tests {
 
         let result: Result<(), ()> = propagate(
             &mut state,
-            [1usize, 2].into_iter().collect(),
+            [1usize, 2].into_iter().collect::<HashWorklist<_>>(),
             |state, &index| {
                 let previous = state[index];
                 state[index] = state[index - 1];
@@ -50,7 +50,7 @@ mod tests {
     fn should_return_contradiction() {
         let result = propagate(
             &mut (),
-            [0].into_iter().collect(),
+            [0].into_iter().collect::<HashWorklist<_>>(),
             |_, _| Err("Contradiction"),
             |_, _| Vec::new(),
         );

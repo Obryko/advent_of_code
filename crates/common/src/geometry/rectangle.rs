@@ -1,5 +1,5 @@
-use crate::point::Point;
-use crate::vector::Vector2;
+use crate::geometry::point::Point;
+use crate::geometry::vector::Vector2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Rectangle {
