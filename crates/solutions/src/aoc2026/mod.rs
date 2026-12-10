@@ -1,5 +1,5 @@
 // Managed by AOC Toolkit. Do not edit manually.
-// aoc-toolkit: year=2026;days=1,2,3,4,5,6,7,8
+// aoc-toolkit: year=2026;days=1,2,3,4,5,6,7,8,9
 
 use aoc_toolkit::year;
 
@@ -13,4 +13,5 @@ year!(2026,
     6 => day6,
     7 => day7,
     8 => day8,
+    9 => day9,
 );
