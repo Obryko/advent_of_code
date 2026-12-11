@@ -1,5 +1,12 @@
-#[cfg(test)]
-mod tests;
+mod eager;
+mod lazy;
+mod stats;
+
+pub use eager::{backtrack, backtrack_all, backtrack_with_stats};
+
+pub use lazy::{backtrack_decisions, visit_decisions};
+
+pub use stats::{SearchLimits, SearchStats, SearchStop};
 
 pub enum SearchStep<S> {
     Reject,
@@ -7,10 +14,5 @@ pub enum SearchStep<S> {
     Branch(Vec<S>),
 }
 
-pub fn backtrack<S>(mut state: S, step: &mut impl FnMut(&mut S) -> SearchStep<S>) -> Option<S> {
-    match step(&mut state) {
-        SearchStep::Reject => None,
-        SearchStep::Solved => Some(state),
-        SearchStep::Branch(states) => states.into_iter().find_map(|next| backtrack(next, step)),
-    }
-}
+#[cfg(test)]
+mod tests;

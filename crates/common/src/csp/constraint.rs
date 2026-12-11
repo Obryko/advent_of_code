@@ -8,6 +8,21 @@ pub enum ConstraintStatus {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Contradiction;
 
+impl std::fmt::Display for Contradiction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Constraint contradiction")
+    }
+}
+
+impl std::error::Error for Contradiction {}
+
+/// Evaluates a constraint against the current partial state.
+///
+/// `Violated` must mean that no further narrowing of domains
+/// can produce a valid solution within the current branch.
+///
+/// For a complete valid assignment, the constraint must
+/// return `Satisfied`.
 pub trait Constraint<S> {
     fn evaluate(&self, state: &S) -> ConstraintStatus;
 }

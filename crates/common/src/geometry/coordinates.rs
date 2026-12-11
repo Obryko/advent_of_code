@@ -3,7 +3,6 @@ use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 
 pub(crate) fn parse_coordinate<T: FromStr>(input: &str) -> Result<T, ConversionError> {
-    dbg!("parse_coordinate", input);
     input
         .trim()
         .parse()
@@ -68,14 +67,12 @@ impl Display for ConversionError {
     }
 }
 
-pub trait Coordinate<T: FromStr> {
-    fn from_str_sep(input: &str, sep: &str) -> Result<Self, ConversionError>
-    where
-        Self: Sized;
-    fn from_str_pair(x: &str, y: &str) -> Result<Self, ConversionError>
-    where
-        Self: Sized;
-    fn from_str_pairs(input: (&str, &str)) -> Result<Self, ConversionError>
-    where
-        Self: Sized;
+pub trait Coordinate: Sized {
+    fn from_str_sep(input: &str, sep: &str) -> Result<Self, ConversionError>;
+
+    fn from_str_pair(x: &str, y: &str) -> Result<Self, ConversionError>;
+
+    fn from_str_pairs((x, y): (&str, &str)) -> Result<Self, ConversionError> {
+        Self::from_str_pair(x, y)
+    }
 }

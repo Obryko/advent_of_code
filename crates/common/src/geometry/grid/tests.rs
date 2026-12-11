@@ -135,7 +135,7 @@ fn should_return_valid_neighbors8_for_center() {
             Point::new(0, 1),
             Point::new(0, 0),
         ]
-    )
+    );
 }
 
 #[test]
@@ -167,4 +167,48 @@ fn should_mutate_grid_by_point() {
     grid[Point::new(1, 0)] = 42;
 
     assert_eq!(grid[Point::new(1, 0)], 42);
+}
+
+#[test]
+#[should_panic(expected = "Grid dimensions overflow")]
+fn should_reject_overflowing_grid_dimensions() {
+    let _ = Grid::new(usize::MAX, 2, 0u8);
+}
+
+#[test]
+fn map_should_preserve_dimensions() {
+    let grid = Grid::from([[1, 2, 3], [4, 5, 6]]);
+    let mapped = grid.map(|value| value * 2);
+
+    assert_eq!(mapped.width(), 3);
+    assert_eq!(mapped.height(), 2);
+    assert_eq!(mapped.len(), 6);
+}
+
+#[test]
+fn map_should_preserve_row_major_order() {
+    let grid = Grid::from([[1, 2, 3], [4, 5, 6]]);
+
+    let mapped = grid.map(|value| value * 2);
+
+    assert_eq!(mapped, Grid::from([[2, 4, 6], [8, 10, 12]]));
+}
+
+#[test]
+fn map_should_change_element_type() {
+    let grid = Grid::from([[1, 2], [3, 4]]);
+
+    let mapped: Grid<bool> = grid.map(|value| value % 2 == 0);
+
+    assert_eq!(mapped, Grid::from([[false, true], [false, true]]));
+}
+
+#[test]
+fn map_should_support_empty_grid() {
+    let grid = Grid::<i32>::default();
+    let mapped = grid.map(|value| value.to_string());
+
+    assert!(mapped.is_empty());
+    assert_eq!(mapped.width(), 0);
+    assert_eq!(mapped.height(), 0);
 }

@@ -11,6 +11,10 @@ pub fn discriminant<T: Float>(a: T, b: T, c: T) -> T {
 
 #[must_use]
 pub fn solve_quadratic<T: Float>(a: T, b: T, c: T) -> RealRoots<T> {
+    assert!(
+        a.is_finite() && b.is_finite() && c.is_finite(),
+        "Non-finite quadratic coefficients",
+    );
     if a.is_zero() {
         return solve_linear(b, c);
     }

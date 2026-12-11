@@ -3,6 +3,8 @@ use crate::geometry::point::Point;
 use crate::graph::{Graph, GraphKind};
 use crate::search::bfs::bfs;
 use std::collections::HashSet;
+use std::error::Error;
+use std::fmt::Display;
 use std::hash::Hash;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,6 +17,22 @@ pub enum GridConversionError {
     InvalidCornerCount,
     InvalidTopology,
 }
+
+impl Display for GridConversionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            GridConversionError::EmptyGraph => write!(f, "Empty graph"),
+            GridConversionError::DirectedGraph => write!(f, "Directed graph"),
+            GridConversionError::DisconnectedGraph => write!(f, "Disconnected graph"),
+            GridConversionError::InvalidDimensions => write!(f, "Invalid dimensions"),
+            GridConversionError::InvalidNodeDegree => write!(f, "Invalid node degree"),
+            GridConversionError::InvalidCornerCount => write!(f, "Invalid corner count"),
+            GridConversionError::InvalidTopology => write!(f, "Invalid topology"),
+        }
+    }
+}
+
+impl Error for GridConversionError {}
 
 impl<N> TryFrom<&Graph<N>> for Grid<N>
 where

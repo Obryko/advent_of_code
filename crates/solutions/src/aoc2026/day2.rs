@@ -1,53 +1,47 @@
-use std::collections::HashMap;
 use aoc_toolkit::core::Day;
-
+use std::collections::HashMap;
 
 struct Routes([char; 6]);
 
 impl Routes {
-
     fn len(&self) -> usize {
         self.0.len()
     }
 
-    fn get(&self, color: &char) -> (usize, &char) {
-        match self.0.iter().enumerate().find(|c| c.1 == color) {
+    fn get(&self, color: char) -> (usize, &char) {
+        match self.0.iter().enumerate().find(|&(_, c)| *c == color) {
             Some(route) => route,
             None => {
-                panic!("Unsupported color {}", color);
+                panic!("Unsupported color {color}");
             }
         }
     }
 
-    fn index_of(&self, color: &char) -> usize {
+    fn index_of(&self, color: char) -> usize {
         self.get(color).0
     }
 
-    fn distance(&self, from: &char, to: &char) -> i32 {
+    fn distance(&self, from: char, to: char) -> i32 {
         let distance = self.index_of(to) as i32 - self.index_of(from) as i32;
 
         if distance <= 0 {
-            return distance + self.len() as i32;
+            return distance + i32::try_from(self.len()).unwrap();
         }
         distance
     }
 
     fn descending_from(&self, start: char) -> impl Iterator<Item = &char> {
-        self.get(&start);
-        self.0.iter().rev().cycle()
+        self.get(start);
+        self.0
+            .iter()
+            .rev()
+            .cycle()
             .skip_while(move |c| **c != start)
             .take(self.len())
     }
 }
 
-const ROUTES: Routes = Routes([
-    'r',
-    'o',
-    'y',
-    'g',
-    'b',
-    'v',
-]);
+const ROUTES: Routes = Routes(['r', 'o', 'y', 'g', 'b', 'v']);
 
 #[derive(Default)]
 pub struct Solver {
@@ -60,31 +54,39 @@ impl Day for Solver {
     }
 
     fn task1(&self) -> String {
-        self.program.iter().fold((&'r', 0), |acc, next| {
-            let step = ROUTES.distance(acc.0, next);
-            (next, acc.1 + step)
-        }).1.to_string()
+        self.program
+            .iter()
+            .fold(('r', 0), |acc, &next| {
+                let step = ROUTES.distance(acc.0, next);
+                (next, acc.1 + step)
+            })
+            .1
+            .to_string()
     }
 
     fn task2(&self) -> String {
-        let frequencies: HashMap<char,usize> = self.program.iter()
-             .fold(HashMap::new(), |mut acc, current| {
-                 *acc.entry(*current).or_insert(0) += 1;
-                 acc
-             });
+        let frequencies: HashMap<char, usize> =
+            self.program
+                .iter()
+                .fold(HashMap::new(), |mut acc, current| {
+                    *acc.entry(*current).or_insert(0) += 1;
+                    acc
+                });
 
         let order = ROUTES.descending_from('r');
 
-        order.filter_map(|o| {
-            match frequencies.get(o) {
+        order
+            .filter_map(|o| match frequencies.get(o) {
                 Some(&count) if count > 0 => Some((o, count)),
                 _ => None,
-            }
-        }).fold((&'r', 0_i32), |(current, total), (next, count)| {
-            let step = ROUTES.distance(current, next);
-            let counted = (ROUTES.len() * (count-1)) as i32;
-            (next, total + step + counted)
-        }).1.to_string()
+            })
+            .fold(('r', 0_i32), |(current, total), (&next, count)| {
+                let step = ROUTES.distance(current, next);
+                let counted: i32 = (ROUTES.len() * (count - 1)).try_into().unwrap();
+                (next, total + step + counted)
+            })
+            .1
+            .to_string()
     }
 }
 

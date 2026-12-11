@@ -1,6 +1,6 @@
-use std::collections::HashMap;
 use aoc_common::math::lcm;
 use aoc_toolkit::core::Day;
+use std::collections::HashMap;
 
 #[derive(Debug, PartialEq, Eq, Hash, Clone)]
 struct Node(String);
@@ -17,7 +17,10 @@ const LEFT: char = 'L';
 #[derive(Debug)]
 struct Either<T>(T, T);
 
-impl<T> Either<T> where T: Clone {
+impl<T> Either<T>
+where
+    T: Clone,
+{
     fn new(left: T, right: T) -> Self {
         Self(left, right)
     }
@@ -31,7 +34,7 @@ impl<T> Either<T> where T: Clone {
         match dir {
             RIGHT => self.right(),
             LEFT => self.left(),
-            _ => panic!("Invalid direction")
+            _ => panic!("Invalid direction"),
         }
     }
 }
@@ -43,15 +46,20 @@ pub struct Solver {
 }
 
 impl Solver {
-    fn find_end_node_value<'a, F: Fn(&Node) -> bool + 'a>(&self, start_node: Node, is_end_node: F) -> usize {
+    fn find_end_node_value<'a, F: Fn(&Node) -> bool + 'a>(
+        &self,
+        start_node: Node,
+        is_end_node: F,
+    ) -> usize {
         let mut current_node = start_node;
-        self.steps.iter()
+        self.steps
+            .iter()
             .cycle()
             .position(|&step| {
                 current_node = self.map.get(&current_node).map(|e| e.get(step)).unwrap();
                 is_end_node(&current_node)
             })
-            .map(|pos| pos+1)
+            .map(|pos| pos + 1)
             .unwrap_or(0)
     }
 }
@@ -61,24 +69,36 @@ impl Day for Solver {
         let (steps, map) = data.split_once("\n\n").unwrap();
         self.steps = steps.chars().collect();
 
-        self.map = map.lines().map(|line| {
-            let (result, either) = line.split_once(" = ")
-                .map(|(r, e)| (r.to_string(), e.replace("(", "").replace(")", "").to_string()))
-                .unwrap();
+        self.map = map
+            .lines()
+            .map(|line| {
+                let (result, either) = line
+                    .split_once(" = ")
+                    .map(|(r, e)| {
+                        (
+                            r.to_string(),
+                            e.replace("(", "").replace(")", "").to_string(),
+                        )
+                    })
+                    .unwrap();
 
-            let (left, right) = either.trim().split_once(", ").unwrap();
-            (Node(result.to_string()), Either::new(Node(left.to_string()), Node(right.to_string())))
-        }).collect::<HashMap<Node, Either<Node>>>();
+                let (left, right) = either.trim().split_once(", ").unwrap();
+                (
+                    Node(result.to_string()),
+                    Either::new(Node(left.to_string()), Node(right.to_string())),
+                )
+            })
+            .collect::<HashMap<Node, Either<Node>>>();
     }
 
     fn task1(&self) -> String {
-        self
-            .find_end_node_value(Node("AAA".to_string()), |n| n.eq(&Node("ZZZ".to_string()) ))
+        self.find_end_node_value(Node("AAA".to_string()), |n| n.eq(&Node("ZZZ".to_string())))
             .to_string()
     }
 
     fn task2(&self) -> String {
-        self.map.keys()
+        self.map
+            .keys()
             .filter(|&n| n.ends_with('A'))
             .map(|n| self.find_end_node_value(n.clone(), |n| n.ends_with('Z')))
             .fold(1, lcm)
@@ -120,7 +140,7 @@ mod tests {
         let res = day.task2();
         let duration = start.elapsed();
 
-        println!("Time is: {:?}", duration);
+        println!("Time is: {duration:?}");
         assert_eq!(res, "6");
     }
 }

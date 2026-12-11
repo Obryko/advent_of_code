@@ -1,5 +1,5 @@
-use crate::algebra::EPSILON;
 use crate::algebra::matrix::Matrix;
+use crate::numeric::Tolerance;
 use std::ops::Range;
 
 pub fn solve_gaussian(
@@ -8,28 +8,62 @@ pub fn solve_gaussian(
     rhs_col: usize,
 ) -> Option<Vec<f64>> {
     let mut matrix = matrix.clone();
-    let pivots = gaussian_elimination(&mut matrix, variable_cols);
-    if !is_consistent(&matrix, variable_cols, rhs_col) {
+
+    solve_gaussian_in_place(&mut matrix, variable_cols, rhs_col, Tolerance::default())
+}
+
+pub fn solve_gaussian_in_place(
+    matrix: &mut Matrix<f64>,
+    variable_cols: usize,
+    rhs_col: usize,
+    tolerance: Tolerance,
+) -> Option<Vec<f64>> {
+    if !valid_system(matrix, variable_cols, rhs_col) {
         return None;
     }
-    back_substitution(&mut matrix, &pivots, variable_cols, rhs_col)
+
+    let rhs_scale = column_scale(matrix, rhs_col);
+
+    let pivots = gaussian_elimination_with_tolerance(matrix, variable_cols, tolerance);
+
+    if !matrix.iter_rows().flatten().all(|value| value.is_finite()) {
+        return None;
+    }
+
+    if !is_consistent(matrix, pivots.len(), rhs_col, rhs_scale, tolerance) {
+        return None;
+    }
+
+    back_substitution(matrix, &pivots, variable_cols, rhs_col)
 }
 
 pub fn gaussian_elimination(matrix: &mut Matrix<f64>, variable_cols: usize) -> Vec<(usize, usize)> {
+    gaussian_elimination_with_tolerance(matrix, variable_cols, Tolerance::default())
+}
+
+pub fn gaussian_elimination_with_tolerance(
+    matrix: &mut Matrix<f64>,
+    variable_cols: usize,
+    tolerance: Tolerance,
+) -> Vec<(usize, usize)> {
     assert!(variable_cols <= matrix.cols());
-    let mut pivot_row: usize = 0;
-    let mut pivots: Vec<(usize, usize)> = vec![];
+
+    let scale = coefficient_scale(matrix, variable_cols);
+    let epsilon = tolerance.threshold(scale);
+
+    let mut pivot_row = 0;
+    let mut pivots = Vec::new();
 
     for col in 0..variable_cols {
         if pivot_row == matrix.rows() {
             break;
         }
-        let Some(pivot) = find_pivot(matrix, pivot_row, col) else {
+
+        let Some(pivot) = find_pivot(matrix, pivot_row, col, epsilon) else {
             continue;
         };
 
         matrix.swap_rows(pivot_row, pivot);
-
         eliminate_below(matrix, pivot_row, col);
 
         pivots.push((pivot_row, col));
@@ -45,8 +79,27 @@ pub fn back_substitution(
     variable_cols: usize,
     rhs_col: usize,
 ) -> Option<Vec<f64>> {
-    if pivots.len() < variable_cols {
+    if !valid_system(matrix, variable_cols, rhs_col) || pivots.len() != variable_cols {
         return None;
+    }
+
+    let mut previous_row = None;
+
+    for (expected_col, &(row, col)) in pivots.iter().enumerate() {
+        if row >= matrix.rows()
+            || col != expected_col
+            || previous_row.is_some_and(|previous| row <= previous)
+        {
+            return None;
+        }
+
+        let pivot = matrix[(row, col)];
+
+        if pivot == 0.0 || !pivot.is_finite() {
+            return None;
+        }
+
+        previous_row = Some(row);
     }
 
     let mut solution = vec![0.0; variable_cols];
@@ -59,30 +112,64 @@ pub fn back_substitution(
             .map(|j| matrix[(row, j)] * solution[j])
             .sum::<f64>();
 
-        solution[col] = (rhs - sum) / pivot;
+        let value = (rhs - sum) / pivot;
+
+        if !value.is_finite() {
+            return None;
+        }
+
+        solution[col] = value;
     }
+
     Some(solution)
 }
 
-pub(super) fn is_consistent(matrix: &Matrix<f64>, variable_cols: usize, rhs_col: usize) -> bool {
-    !matrix.iter_rows().any(|row| {
-        row[..variable_cols]
-            .iter()
-            .all(|cell| cell.abs() <= EPSILON)
-            && row[rhs_col].abs() > EPSILON
+pub(super) fn is_consistent(
+    matrix: &Matrix<f64>,
+    rank: usize,
+    rhs_col: usize,
+    rhs_scale: f64,
+    tolerance: Tolerance,
+) -> bool {
+    (rank..matrix.rows()).all(|row| {
+        let rhs = matrix[(row, rhs_col)];
+
+        rhs.is_finite() && tolerance.is_zero(rhs, rhs_scale)
     })
 }
 
-fn find_pivot(matrix: &Matrix<f64>, start_row: usize, col: usize) -> Option<usize> {
+pub(super) fn column_scale(matrix: &Matrix<f64>, col: usize) -> f64 {
+    matrix
+        .iter_col(col)
+        .map(|value| value.abs())
+        .fold(0.0, f64::max)
+}
+
+pub(super) fn valid_system(matrix: &Matrix<f64>, variable_cols: usize, rhs_col: usize) -> bool {
+    variable_cols > 0
+        && rhs_col >= variable_cols
+        && rhs_col < matrix.cols()
+        && matrix.iter_rows().flatten().all(|value| value.is_finite())
+}
+
+fn coefficient_scale(matrix: &Matrix<f64>, variable_cols: usize) -> f64 {
+    matrix
+        .iter_rows()
+        .flat_map(|row| row[..variable_cols].iter())
+        .map(|value| value.abs())
+        .fold(0.0, f64::max)
+}
+
+fn find_pivot(matrix: &Matrix<f64>, start_row: usize, col: usize, epsilon: f64) -> Option<usize> {
     matrix
         .iter_col(col)
         .map(|cell| cell.abs())
         .enumerate()
         .skip(start_row)
         .rev()
-        .filter(|&(_, value)| value > EPSILON)
+        .filter(|&(_, value)| value.is_finite() && value > epsilon)
         .max_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(i, _)| i)
+        .map(|(index, _)| index)
 }
 
 fn eliminate_below(matrix: &mut Matrix<f64>, pivot_row: usize, pivot_col: usize) {
@@ -102,7 +189,9 @@ pub(super) fn eliminate(
             continue;
         }
         let factor = -cell / pivot;
+
         matrix.add_scaled_row(row, pivot_row, factor);
+        matrix[(row, pivot_col)] = 0.0;
     }
 }
 
@@ -111,31 +200,42 @@ mod tests {
     use super::*;
 
     #[test]
-    fn should_find_largest_absolute_pivot() {
-        let matrix = Matrix::from([[2.0, 1.0], [-5.0, 3.0], [3.0, 4.0]]);
+    fn should_detect_inconsistent_system() {
+        let matrix = Matrix::from([[1.0, 0.0, 3.0], [0.0, 1.0, 5.0], [0.0, 0.0, 7.0]]);
 
-        assert_eq!(find_pivot(&matrix, 0, 0), Some(1));
+        assert!(!is_consistent(
+            &matrix,
+            2,
+            2,
+            column_scale(&matrix, 2),
+            Tolerance::default(),
+        ));
     }
 
     #[test]
-    fn should_ignore_previous_rows() {
-        let matrix = Matrix::from([[10.0, 1.0], [2.0, 3.0], [4.0, 5.0]]);
+    fn should_accept_redundant_equation() {
+        let matrix = Matrix::from([[1.0, 0.0, 3.0], [0.0, 1.0, 5.0], [0.0, 0.0, 0.0]]);
 
-        assert_eq!(find_pivot(&matrix, 1, 0), Some(2));
+        assert!(is_consistent(
+            &matrix,
+            2,
+            2,
+            column_scale(&matrix, 2),
+            Tolerance::default(),
+        ));
     }
 
     #[test]
-    fn should_return_none_for_zero_column() {
-        let matrix = Matrix::from([[0.0, 1.0], [0.0, 2.0]]);
+    fn should_accept_underdetermined_system() {
+        let matrix = Matrix::from([[1.0, 2.0, 3.0], [0.0, 0.0, 0.0]]);
 
-        assert_eq!(find_pivot(&matrix, 0, 0), None);
-    }
-
-    #[test]
-    fn should_ignore_near_zero_values() {
-        let matrix = Matrix::from([[1e-14, 1.0], [-1e-15, 2.0]]);
-
-        assert_eq!(find_pivot(&matrix, 0, 0), None);
+        assert!(is_consistent(
+            &matrix,
+            1,
+            2,
+            column_scale(&matrix, 2),
+            Tolerance::default(),
+        ));
     }
 
     #[test]
@@ -207,8 +307,8 @@ mod tests {
 
         eliminate_below(&mut matrix, 0, 0);
 
-        assert!(matrix[(1, 0)].abs() <= EPSILON);
-        assert!((matrix[(1, 1)] - 10.0 / 3.0).abs() <= EPSILON);
+        assert!(matrix[(1, 0)].abs() <= 1e-10);
+        assert!((matrix[(1, 1)] - 10.0 / 3.0).abs() <= 1e-10);
     }
 
     #[test]
@@ -296,24 +396,54 @@ mod tests {
     }
 
     #[test]
-    fn should_detect_inconsistent_system() {
-        let matrix = Matrix::from([[1.0, 0.0, 3.0], [0.0, 1.0, 5.0], [0.0, 0.0, 7.0]]);
+    fn should_reject_inconsistent_rank_deficient_system() {
+        let matrix = Matrix::from([[1.0, 2.0, 3.0], [0.0, 0.0, 7.0]]);
 
-        assert!(!is_consistent(&matrix, 2, 2));
+        assert!(!is_consistent(
+            &matrix,
+            1,
+            2,
+            column_scale(&matrix, 2),
+            Tolerance::default(),
+        ));
     }
 
     #[test]
-    fn should_accept_redundant_equation() {
-        let matrix = Matrix::from([[1.0, 0.0, 3.0], [0.0, 1.0, 5.0], [0.0, 0.0, 0.0]]);
+    fn should_find_largest_absolute_pivot() {
+        let matrix = Matrix::from([[2.0, 1.0], [-5.0, 3.0], [3.0, 4.0]]);
 
-        assert!(is_consistent(&matrix, 2, 2));
+        assert_eq!(find_pivot(&matrix, 0, 0, 1e-10), Some(1),);
     }
 
     #[test]
-    fn should_accept_underdetermined_system() {
-        let matrix = Matrix::from([[1.0, 2.0, 3.0], [0.0, 0.0, 0.0]]);
+    fn should_ignore_previous_rows() {
+        let matrix = Matrix::from([[10.0, 1.0], [2.0, 3.0], [4.0, 5.0]]);
 
-        assert!(is_consistent(&matrix, 2, 2));
+        assert_eq!(find_pivot(&matrix, 1, 0, 1e-10), Some(2),);
+    }
+
+    #[test]
+    fn should_return_none_for_zero_column() {
+        let matrix = Matrix::from([[0.0, 1.0], [0.0, 2.0]]);
+
+        assert_eq!(find_pivot(&matrix, 0, 0, 1e-10), None,);
+    }
+
+    #[test]
+    fn should_ignore_near_zero_values() {
+        let matrix = Matrix::from([[1e-14, 1.0], [-1e-15, 2.0]]);
+
+        assert_eq!(find_pivot(&matrix, 0, 0, 1e-10), None,);
+    }
+
+    #[test]
+    fn should_accept_small_pivot_with_relative_tolerance() {
+        let matrix = Matrix::from([[1e-14, 1.0], [-1e-15, 2.0]]);
+
+        let scale = coefficient_scale(&matrix, 1);
+        let epsilon = Tolerance::default().threshold(scale);
+
+        assert_eq!(find_pivot(&matrix, 0, 0, epsilon), Some(0),);
     }
 
     #[test]
@@ -322,8 +452,8 @@ mod tests {
 
         let solution = solve_gaussian(&matrix, 2, 2).unwrap();
 
-        assert!((solution[0] - 3.0).abs() <= EPSILON);
-        assert!((solution[1] - 1.0).abs() <= EPSILON);
+        assert!((solution[0] - 3.0).abs() <= 1e-10);
+        assert!((solution[1] - 1.0).abs() <= 1e-10);
     }
 
     #[test]
@@ -349,5 +479,36 @@ mod tests {
         let matrix = Matrix::from([[1.0, 1.0, 2.0], [2.0, 2.0, 4.0]]);
 
         assert_eq!(solve_gaussian(&matrix, 2, 2), None);
+    }
+
+    #[test]
+    fn gaussian_should_solve_small_scale_system() {
+        let matrix = Matrix::from([[1e-12, 1e-12]]);
+
+        let solution = solve_gaussian(&matrix, 1, 1).unwrap();
+
+        assert!((solution[0] - 1.0).abs() < 1e-10);
+    }
+
+    #[test]
+    fn gaussian_should_reject_invalid_rhs() {
+        let matrix = Matrix::from([[1.0, 2.0]]);
+
+        assert!(solve_gaussian(&matrix, 1, 0).is_none());
+        assert!(solve_gaussian(&matrix, 1, 2).is_none());
+    }
+
+    #[test]
+    fn gaussian_should_reject_non_finite_input() {
+        let matrix = Matrix::from([[f64::NAN, 1.0]]);
+
+        assert!(solve_gaussian(&matrix, 1, 1).is_none());
+    }
+
+    #[test]
+    fn gaussian_should_reject_inconsistent_system() {
+        let matrix = Matrix::from([[1.0, 2.0], [1.0, 3.0]]);
+
+        assert!(solve_gaussian(&matrix, 1, 1).is_none());
     }
 }

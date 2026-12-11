@@ -1,7 +1,9 @@
+mod components;
 #[cfg(test)]
 mod tests;
+mod topological;
 
-use crate::search::bfs::bfs;
+use crate::search::bfs::bfs_reachable;
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
@@ -12,10 +14,19 @@ pub enum GraphKind {
     Undirected,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Graph<N> {
     kind: GraphKind,
     adjacency: HashMap<N, HashSet<N>>,
+}
+
+impl<N> Default for Graph<N> {
+    fn default() -> Self {
+        Self {
+            kind: GraphKind::default(),
+            adjacency: HashMap::new(),
+        }
+    }
 }
 
 impl<N> Graph<N>
@@ -87,6 +98,21 @@ where
 
         true
     }
+
+    fn reverse_adjacency(&self) -> HashMap<&N, Vec<&N>> {
+        let mut reverse = HashMap::new();
+
+        for (from, neighbors) in &self.adjacency {
+            reverse.entry(from).or_insert_with(Vec::new);
+
+            for to in neighbors {
+                reverse.entry(to).or_insert_with(Vec::new).push(from);
+            }
+        }
+
+        reverse
+    }
+
     pub fn remove_edge(&mut self, from: &N, to: &N) -> bool {
         if from == to {
             return false;
@@ -211,9 +237,23 @@ where
 
     #[must_use]
     pub fn is_weakly_connected(&self) -> bool {
-        self.nodes()
-            .next()
-            .is_some_and(|node| bfs(&node, |&n| self.neighbors(n)).len() == self.node_count())
+        let Some(start) = self.nodes().next() else {
+            return false;
+        };
+
+        if self.is_kind(GraphKind::Undirected) {
+            return bfs_reachable(&start, |&node| self.out_neighbors(node)).len()
+                == self.node_count();
+        }
+
+        let reverse = self.reverse_adjacency();
+
+        let reachable = bfs_reachable(&start, |&node| {
+            self.out_neighbors(node)
+                .chain(reverse.get(node).into_iter().flatten().copied())
+        });
+
+        reachable.len() == self.node_count()
     }
 
     #[must_use]
@@ -222,12 +262,25 @@ where
             return self.is_weakly_connected();
         }
 
-        self.nodes().next().is_some_and(|node| {
-            let count = self.node_count();
+        let Some(start) = self.nodes().next() else {
+            return false;
+        };
 
-            bfs(&node, |&n| self.out_neighbors(n)).len() == count
-                && bfs(&node, |&n| self.in_neighbors(n)).len() == count
-        })
+        let total = self.node_count();
+
+        let forward = bfs_reachable(&start, |&node| self.out_neighbors(node));
+
+        if forward.len() != total {
+            return false;
+        }
+
+        let reverse = self.reverse_adjacency();
+
+        let backward = bfs_reachable(&start, |&node| {
+            reverse.get(node).into_iter().flatten().copied()
+        });
+
+        backward.len() == total
     }
 
     pub fn degree_distribution(&self) -> HashMap<usize, usize> {

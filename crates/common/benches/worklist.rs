@@ -1,4 +1,4 @@
-use aoc_common::csp::worklist::*;
+use aoc_common::csp::worklist::{GridWorklist, HashWorklist, IndexedWorklist, Worklist};
 use aoc_common::geometry::Point;
 use std::hint::black_box;
 use std::time::Instant;
@@ -7,7 +7,7 @@ const WIDTH: usize = 100;
 const HEIGHT: usize = 100;
 const ITERATIONS: usize = 100;
 
-fn benchmark<T: Copy>(name: &str, items: &[T], create: impl Fn() -> impl Worklist<T>) {
+fn benchmark<T: Copy, W: Worklist<T>>(name: &str, items: &[T], create: impl Fn() -> W) {
     let start = Instant::now();
 
     for _ in 0..ITERATIONS {
@@ -23,7 +23,10 @@ fn benchmark<T: Copy>(name: &str, items: &[T], create: impl Fn() -> impl Worklis
         }
     }
 
-    println!("{name}: {:?}", start.elapsed() / ITERATIONS as u32);
+    println!(
+        "{name}: {:?}",
+        start.elapsed() / u32::try_from(ITERATIONS).unwrap()
+    );
 }
 
 fn main() {
@@ -34,9 +37,9 @@ fn main() {
         .map(|&index| Point::new((index % WIDTH) as i64, (index / WIDTH) as i64))
         .collect();
 
-    benchmark("HashWorklist<Point>", &points, || HashWorklist::new());
+    benchmark("HashWorklist<Point>", &points, HashWorklist::new);
 
-    benchmark("HashWorklist<usize>", &indices, || HashWorklist::new());
+    benchmark("HashWorklist<usize>", &indices, HashWorklist::new);
 
     benchmark("IndexedWorklist", &indices, || {
         IndexedWorklist::new(WIDTH * HEIGHT)

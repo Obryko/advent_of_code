@@ -93,7 +93,7 @@ mod tests {
     fn behavior_is_nice_1() {
         let behaviors = [NICE_1_1, NICE_2_1];
 
-        for behavior in behaviors.iter() {
+        for behavior in &behaviors {
             assert!(Behavior(behavior.to_string()).is_nice_1());
         }
     }
@@ -102,7 +102,7 @@ mod tests {
     fn behavior_is_naughty_1() {
         let behaviors = [NAUGHTY_1_1, NAUGHTY_2_1, NAUGHTY_3_1];
 
-        for behavior in behaviors.iter() {
+        for behavior in &behaviors {
             assert!(!Behavior(behavior.to_string()).is_nice_1());
         }
     }
@@ -124,7 +124,7 @@ mod tests {
     fn behavior_is_nice_2() {
         let behaviors = [NICE_1_2, NICE_2_2];
 
-        for behavior in behaviors.iter() {
+        for behavior in &behaviors {
             assert!(Behavior(behavior.to_string()).is_nice_2());
         }
     }
@@ -133,7 +133,7 @@ mod tests {
     fn behavior_is_naughty_2() {
         let behaviors = [NAUGHTY_1_2, NAUGHTY_2_2];
 
-        for behavior in behaviors.iter() {
+        for behavior in &behaviors {
             assert!(!Behavior(behavior.to_string()).is_nice_2());
         }
     }

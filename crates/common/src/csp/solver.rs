@@ -1,11 +1,17 @@
 use crate::csp::worklist::{HashWorklist, Worklist};
-use crate::search::backtracking::{SearchStep, backtrack};
+use crate::search::backtracking::{SearchStats, SearchStep, backtrack_decisions};
 use std::hash::Hash;
 
 use super::constraint::{Constraint, ConstraintStatus, Contradiction};
 use super::domain::Domain;
 use super::heuristics::minimum_remaining_values;
 use super::propagation::propagate;
+
+#[derive(Clone)]
+struct SearchState<S, V> {
+    state: S,
+    changed_variable: Option<V>,
+}
 
 pub trait CspProblem {
     type State;
@@ -17,6 +23,10 @@ pub trait CspProblem {
 
     fn domain<'a>(&self, state: &'a Self::State, variable: &Self::Variable) -> &'a Self::Domain;
 
+    /// Restricts exactly one variable to the supplied value.
+    ///
+    /// The value must belong to its current domain.
+    /// Other domains must not be modified.
     fn assign(
         &self,
         state: &mut Self::State,
@@ -24,94 +34,122 @@ pub trait CspProblem {
         value: <Self::Domain as Domain>::Value,
     );
 
+    /// Revises the domain of the supplied variable.
+    ///
+    /// Must only narrow its domain, never expand it.
+    /// Returns `true` exactly when the domain changed.
+    /// Returns `Err` when a contradiction is detected.
     fn revise(
         &self,
         state: &mut Self::State,
         variable: &Self::Variable,
     ) -> Result<bool, Contradiction>;
 
+    /// Returns all variables that may require revision
+    /// after the supplied variable's domain has changed.
+    ///
+    /// Must include every affected dependency, even if the
+    /// dependency itself disappears as a result of narrowing.
     fn dependencies(&self, state: &Self::State, variable: &Self::Variable) -> Self::Dependencies;
+}
+
+pub fn solve_with_stats<P, W>(
+    problem: &P,
+    initial: P::State,
+    constraints: &[&dyn Constraint<P::State>],
+    mut create_worklist: impl FnMut(&P::State) -> W,
+) -> (Option<P::State>, SearchStats)
+where
+    P: CspProblem,
+    P::State: Clone,
+    P::Variable: Clone,
+    W: Worklist<P::Variable>,
+{
+    let initial = SearchState {
+        state: initial,
+        changed_variable: None,
+    };
+
+    let (solution, stats) = backtrack_decisions(
+        initial,
+        |search| {
+            let changed = search.changed_variable.take();
+            let state = &mut search.state;
+
+            if has_empty_domain(problem, state) {
+                return SearchStep::Reject;
+            }
+
+            let worklist = create_worklist(state);
+
+            if propagate_from(problem, state, worklist, changed).is_err() {
+                return SearchStep::Reject;
+            }
+
+            // Global constraints must not receive empty domains.
+            if has_empty_domain(problem, state) {
+                return SearchStep::Reject;
+            }
+
+            let mut all_satisfied = true;
+
+            for constraint in constraints {
+                match constraint.evaluate(state) {
+                    ConstraintStatus::Violated => {
+                        return SearchStep::Reject;
+                    }
+                    ConstraintStatus::Undetermined => {
+                        all_satisfied = false;
+                    }
+                    ConstraintStatus::Satisfied => {}
+                }
+            }
+
+            let variable = minimum_remaining_values(problem.variables(state).map(|variable| {
+                let count = problem.domain(state, &variable).len();
+
+                (variable, count)
+            }));
+
+            let Some(variable) = variable else {
+                return if all_satisfied {
+                    SearchStep::Solved
+                } else {
+                    SearchStep::Reject
+                };
+            };
+
+            let decisions = problem
+                .domain(state, &variable)
+                .iter()
+                .map(|value| (variable.clone(), value))
+                .collect();
+
+            SearchStep::Branch(decisions)
+        },
+        |search, (variable, value)| {
+            problem.assign(&mut search.state, &variable, value);
+
+            search.changed_variable = Some(variable);
+        },
+    );
+
+    (solution.map(|search| search.state), stats)
 }
 
 pub fn solve_with_worklist<P, W>(
     problem: &P,
     initial: P::State,
     constraints: &[&dyn Constraint<P::State>],
-    mut create_worklist: impl FnMut(&P::State) -> W,
+    create_worklist: impl FnMut(&P::State) -> W,
 ) -> Option<P::State>
 where
     P: CspProblem,
     P::State: Clone,
+    P::Variable: Clone,
     W: Worklist<P::Variable>,
 {
-    backtrack(initial, &mut |state| {
-        if problem
-            .variables(state)
-            .any(|variable| problem.domain(state, &variable).is_empty())
-        {
-            return SearchStep::Reject;
-        }
-
-        let mut worklist = create_worklist(state);
-        worklist.extend(problem.variables(state));
-
-        let propagation = propagate(
-            state,
-            worklist,
-            |state, variable| problem.revise(state, variable),
-            |state, variable| problem.dependencies(state, variable),
-        );
-
-        if propagation.is_err() {
-            return SearchStep::Reject;
-        }
-
-        let mut all_satisfied = true;
-
-        for constraint in constraints {
-            match constraint.evaluate(state) {
-                ConstraintStatus::Violated => {
-                    return SearchStep::Reject;
-                }
-                ConstraintStatus::Undetermined => {
-                    all_satisfied = false;
-                }
-                ConstraintStatus::Satisfied => {}
-            }
-        }
-
-        if problem
-            .variables(state)
-            .any(|variable| problem.domain(state, &variable).is_empty())
-        {
-            return SearchStep::Reject;
-        }
-
-        let variable = minimum_remaining_values(problem.variables(state).map(|variable| {
-            let count = problem.domain(state, &variable).len();
-            (variable, count)
-        }));
-
-        let Some(variable) = variable else {
-            return if all_satisfied {
-                SearchStep::Solved
-            } else {
-                SearchStep::Reject
-            };
-        };
-
-        let branches = problem
-            .domain(state, &variable)
-            .iter()
-            .map(|value| {
-                let mut next = (*state).clone();
-                problem.assign(&mut next, &variable, value);
-                next
-            })
-            .collect();
-
-        SearchStep::Branch(branches)
-    })
+    solve_with_stats(problem, initial, constraints, create_worklist).0
 }
 
 pub fn solve<P>(
@@ -125,6 +163,64 @@ where
     P::Variable: Clone + Eq + Hash,
 {
     solve_with_worklist(problem, initial, constraints, |_| HashWorklist::new())
+}
+
+fn has_empty_domain<P: CspProblem>(problem: &P, state: &P::State) -> bool {
+    problem
+        .variables(state)
+        .any(|variable| problem.domain(state, &variable).is_empty())
+}
+
+fn propagate_from<P, W>(
+    problem: &P,
+    state: &mut P::State,
+    mut worklist: W,
+    changed_variable: Option<P::Variable>,
+) -> Result<(), Contradiction>
+where
+    P: CspProblem,
+    W: Worklist<P::Variable>,
+{
+    match changed_variable {
+        None => {
+            worklist.extend(problem.variables(state));
+        }
+
+        Some(variable) => {
+            worklist.extend(problem.dependencies(state, &variable));
+
+            worklist.push_front(variable);
+        }
+    }
+
+    propagate(
+        state,
+        worklist,
+        |state, variable| problem.revise(state, variable),
+        |state, variable| problem.dependencies(state, variable),
+    )
+}
+
+pub fn propagate_problem<P, W>(
+    problem: &P,
+    state: &mut P::State,
+    worklist: W,
+) -> Result<(), Contradiction>
+where
+    P: CspProblem,
+    W: Worklist<P::Variable>,
+{
+    if has_empty_domain(problem, state) {
+        return Err(Contradiction);
+    }
+
+    propagate_from(problem, state, worklist, None)?;
+
+    if has_empty_domain(problem, state) {
+        return Err(Contradiction);
+    }
+
+    Ok(())
 }
 
 #[cfg(test)]
@@ -246,5 +342,19 @@ mod tests {
         let constraint = |_: &[TestDomain; 2]| ConstraintStatus::Undetermined;
 
         assert_eq!(solve(&EqualityProblem, initial, &[&constraint]), None);
+    }
+
+    #[test]
+    fn should_propagate_dependencies_of_assigned_variable() {
+        let initial = [TestDomain(vec![1, 2]), TestDomain(vec![1, 2])];
+
+        let (solution, stats) =
+            solve_with_stats(&EqualityProblem, initial, &[], |_| HashWorklist::new());
+
+        assert_eq!(solution, Some([TestDomain(vec![1]), TestDomain(vec![1]),]));
+
+        assert_eq!(stats.visited, 2);
+        assert_eq!(stats.branches, 1);
+        assert_eq!(stats.solutions, 1);
     }
 }

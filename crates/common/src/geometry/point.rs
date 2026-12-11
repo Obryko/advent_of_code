@@ -15,7 +15,7 @@ pub struct Point<T = i64> {
 
 impl<T> Point<T> {
     #[must_use]
-    pub fn new(x: T, y: T) -> Self {
+    pub const fn new(x: T, y: T) -> Self {
         Self { x, y }
     }
 }
@@ -64,6 +64,34 @@ impl<T: Copy + Signed> Point<T> {
             neighbors4[3],
             Self::new(self.x - one, self.y - one),
         ]
+    }
+}
+
+impl Point<usize> {
+    pub fn checked_neighbors4(self) -> impl Iterator<Item = Self> {
+        [
+            Vector2::new(0, -1),
+            Vector2::new(1, 0),
+            Vector2::new(0, 1),
+            Vector2::new(-1, 0),
+        ]
+        .into_iter()
+        .filter_map(move |delta| self.checked_translate(delta))
+    }
+
+    pub fn checked_neighbors8(self) -> impl Iterator<Item = Self> {
+        [
+            Vector2::new(0, -1),
+            Vector2::new(1, -1),
+            Vector2::new(1, 0),
+            Vector2::new(1, 1),
+            Vector2::new(0, 1),
+            Vector2::new(-1, 1),
+            Vector2::new(-1, 0),
+            Vector2::new(-1, -1),
+        ]
+        .into_iter()
+        .filter_map(move |delta| self.checked_translate(delta))
     }
 }
 
@@ -147,7 +175,7 @@ impl Point<usize> {
         ))
     }
 }
-impl<T: FromStr> Coordinate<T> for Point<T> {
+impl<T: FromStr> Coordinate for Point<T> {
     fn from_str_sep(input: &str, sep: &str) -> Result<Self, ConversionError> {
         parse_coordinates_sep(input, sep).map(Self::from)
     }
@@ -223,9 +251,11 @@ impl<T> Point<T> {
     }
 }
 
-impl From<(usize, usize)> for Point<i64> {
-    fn from((x, y): (usize, usize)) -> Self {
-        Self::new(x as i64, y as i64)
+impl TryFrom<(usize, usize)> for Point<i64> {
+    type Error = std::num::TryFromIntError;
+
+    fn try_from((x, y): (usize, usize)) -> Result<Self, Self::Error> {
+        Ok(Self::new(i64::try_from(x)?, i64::try_from(y)?))
     }
 }
 
@@ -389,11 +419,15 @@ mod tests {
 
     #[test]
     fn should_convert_usize_tuple_to_point() {
-        let x: usize = 1;
-        let y: usize = 2;
-        let point: Point = (x, y).into();
-        assert_eq!(point.x, 1);
-        assert_eq!(point.y, 2);
+        let point = Point::<i64>::try_from((1usize, 2usize)).unwrap();
+
+        assert_eq!(point, Point::new(1, 2));
+    }
+
+    #[test]
+    #[cfg(target_pointer_width = "64")]
+    fn should_reject_overflowing_usize_tuple() {
+        assert!(Point::<i64>::try_from((usize::MAX, 0)).is_err());
     }
 
     #[test]
@@ -481,5 +515,78 @@ mod tests {
         let b = Point::new(i64::MAX - 2, i64::MAX - 2);
 
         assert_eq!(a.midpoint(b), Point::new(i64::MAX - 1, i64::MAX - 1),);
+    }
+
+    #[test]
+    fn should_cast_unsigned_point_to_signed() {
+        let point = Point::<usize>::new(10, 20);
+
+        assert_eq!(point.try_cast::<i64>().unwrap(), Point::new(10, 20),);
+    }
+
+    #[test]
+    fn should_reject_negative_coordinate_to_unsigned() {
+        let point = Point::<i64>::new(-1, 20);
+
+        assert!(point.try_cast::<usize>().is_err());
+    }
+
+    #[test]
+    fn should_reject_coordinate_overflow() {
+        let point = Point::<i64>::new(256, 20);
+
+        assert!(point.try_cast::<u8>().is_err());
+    }
+
+    #[test]
+    fn should_reject_second_coordinate_overflow() {
+        let point = Point::<i64>::new(20, 256);
+
+        assert!(point.try_cast::<u8>().is_err());
+    }
+
+    #[test]
+    fn should_cast_point_to_same_type() {
+        let point = Point::<i64>::new(-10, 20);
+
+        assert_eq!(point.try_cast::<i64>().unwrap(), point);
+    }
+
+    #[test]
+    fn should_return_checked_neighbors4_from_origin() {
+        let neighbors: Vec<_> = Point::<usize>::origin().checked_neighbors4().collect();
+
+        assert_eq!(neighbors, vec![Point::new(1, 0), Point::new(0, 1)]);
+    }
+
+    #[test]
+    fn should_return_checked_neighbors8_from_origin() {
+        let neighbors: Vec<_> = Point::<usize>::origin().checked_neighbors8().collect();
+
+        assert_eq!(
+            neighbors,
+            vec![Point::new(1, 0), Point::new(1, 1), Point::new(0, 1),]
+        );
+    }
+
+    #[test]
+    fn should_return_all_checked_neighbors() {
+        let point = Point::<usize>::new(5, 5);
+
+        assert_eq!(point.checked_neighbors4().count(), 4);
+        assert_eq!(point.checked_neighbors8().count(), 8);
+    }
+
+    #[test]
+    fn should_skip_overflowing_neighbors() {
+        let point = Point::<usize>::new(usize::MAX, usize::MAX);
+
+        assert_eq!(
+            point.checked_neighbors4().collect::<Vec<_>>(),
+            vec![
+                Point::new(usize::MAX, usize::MAX - 1),
+                Point::new(usize::MAX - 1, usize::MAX),
+            ]
+        );
     }
 }

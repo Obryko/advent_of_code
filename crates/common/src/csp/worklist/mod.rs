@@ -6,6 +6,13 @@ pub use grid::GridWorklist;
 pub use hash::HashWorklist;
 pub use indexed::IndexedWorklist;
 
+/// A deduplicating queue of pending items.
+///
+/// An item may appear at most once while pending.
+/// Once removed, it may be inserted again.
+///
+/// Implementations must return `false` on duplicate insertion.
+/// Indexed implementations may panic on out-of-range insertion.
 pub trait Worklist<T> {
     fn push_front(&mut self, item: T) -> bool;
     fn push_back(&mut self, item: T) -> bool;

@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 
-use aoc_toolkit::core::Day;
 use aoc_common::intervals::Interval;
+use aoc_toolkit::core::Day;
 
 #[derive(Debug, Copy, Clone)]
 struct CategoryMap {
     source: Interval,
-    offset: i64
+    offset: i64,
 }
 
 impl CategoryMap {
@@ -43,17 +43,30 @@ struct Garden {
     humidity_to_location: Vec<CategoryMap>,
 }
 
-
 impl Garden {
     fn new(categories: HashMap<&str, String>) -> Self {
         Self {
-            seed_to_soil: Garden::category_map_list_from_string(categories.get("seed-to-soil").unwrap()),
-            soil_to_fertilizer: Garden::category_map_list_from_string(categories.get("soil-to-fertilizer").unwrap()),
-            fertilizer_to_water: Garden::category_map_list_from_string(categories.get("fertilizer-to-water").unwrap()),
-            water_to_light: Garden::category_map_list_from_string(categories.get("water-to-light").unwrap()),
-            light_to_temperature: Garden::category_map_list_from_string(categories.get("light-to-temperature").unwrap()),
-            temperature_to_humidity: Garden::category_map_list_from_string(categories.get("temperature-to-humidity").unwrap()),
-            humidity_to_location: Garden::category_map_list_from_string(categories.get("humidity-to-location").unwrap()),
+            seed_to_soil: Garden::category_map_list_from_string(
+                categories.get("seed-to-soil").unwrap(),
+            ),
+            soil_to_fertilizer: Garden::category_map_list_from_string(
+                categories.get("soil-to-fertilizer").unwrap(),
+            ),
+            fertilizer_to_water: Garden::category_map_list_from_string(
+                categories.get("fertilizer-to-water").unwrap(),
+            ),
+            water_to_light: Garden::category_map_list_from_string(
+                categories.get("water-to-light").unwrap(),
+            ),
+            light_to_temperature: Garden::category_map_list_from_string(
+                categories.get("light-to-temperature").unwrap(),
+            ),
+            temperature_to_humidity: Garden::category_map_list_from_string(
+                categories.get("temperature-to-humidity").unwrap(),
+            ),
+            humidity_to_location: Garden::category_map_list_from_string(
+                categories.get("humidity-to-location").unwrap(),
+            ),
         }
     }
 
@@ -74,7 +87,10 @@ impl Garden {
     }
 
     fn map_value(mapper: &[CategoryMap], source: i64) -> i64 {
-        mapper.iter().find_map(|v| v.map_value(source)).unwrap_or(source)
+        mapper
+            .iter()
+            .find_map(|v| v.map_value(source))
+            .unwrap_or(source)
     }
 
     fn location_for_seed(&self, seed: i64) -> i64 {
@@ -83,19 +99,15 @@ impl Garden {
             .fold(seed, |value, category| Self::map_value(category, value))
     }
 
-    fn locations_for_seed_intervals(
-        &self,
-        intervals: Vec<Interval>,
-    ) -> Vec<Interval> {
+    fn locations_for_seed_intervals(&self, intervals: Vec<Interval>) -> Vec<Interval> {
         self.categories()
             .into_iter()
-            .fold(intervals, |value, category| Self::map_intervals(category, value))
+            .fold(intervals, |value, category| {
+                Self::map_intervals(category, value)
+            })
     }
 
-    fn map_interval(
-        category_maps: &[CategoryMap],
-        interval: Interval,
-    ) -> Vec<Interval> {
+    fn map_interval(category_maps: &[CategoryMap], interval: Interval) -> Vec<Interval> {
         let mut mapped: Vec<Interval> = vec![];
         let mut remaining = vec![interval];
 
@@ -115,16 +127,13 @@ impl Garden {
         mapped
     }
 
-    fn map_intervals(
-        category_maps: &[CategoryMap],
-        intervals: Vec<Interval>,
-    ) -> Vec<Interval> {
-        intervals.into_iter()
+    fn map_intervals(category_maps: &[CategoryMap], intervals: Vec<Interval>) -> Vec<Interval> {
+        intervals
+            .into_iter()
             .flat_map(|interval| Self::map_interval(category_maps, interval))
             .collect()
     }
 }
-
 
 #[derive(Default, Debug)]
 pub struct Solver {
@@ -135,33 +144,50 @@ pub struct Solver {
 impl Day for Solver {
     fn parse(&mut self, data: String) {
         let (seeds, categories) = data.split_once('\n').unwrap();
-        self.seeds = (seeds[7..]).split_whitespace().map(|v| v.parse().unwrap()).collect();
+        self.seeds = (seeds[7..])
+            .split_whitespace()
+            .map(|v| v.parse().unwrap())
+            .collect();
         let categories_mappers = categories
             .split("\n\n")
-            .filter_map(|category| category.split_once("map:\n").map(|(name, mapper)| (name.trim(), mapper.trim().to_string())))
+            .filter_map(|category| {
+                category
+                    .split_once("map:\n")
+                    .map(|(name, mapper)| (name.trim(), mapper.trim().to_string()))
+            })
             .collect::<HashMap<&str, String>>();
         self.garden = Garden::new(categories_mappers);
     }
 
     fn task1(&self) -> String {
-        self.seeds.iter()
+        self.seeds
+            .iter()
             .copied()
             .map(|seed| self.garden.location_for_seed(seed))
-            .min().unwrap().to_string()
+            .min()
+            .unwrap()
+            .to_string()
     }
 
     fn task2(&self) -> String {
-        let seeds: Vec<Interval> = self.seeds
-            .as_chunks::<2>().0.iter()
+        let seeds: Vec<Interval> = self
+            .seeds
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|pair| {
                 let start = pair[0];
                 let length = pair[1];
                 (start, start + length - 1).try_into().unwrap()
-            }).collect();
-        self.garden.locations_for_seed_intervals(seeds)
+            })
+            .collect();
+        self.garden
+            .locations_for_seed_intervals(seeds)
             .into_iter()
             .map(|interval| interval.start())
-            .min().unwrap().to_string()
+            .min()
+            .unwrap()
+            .to_string()
     }
 }
 
@@ -228,15 +254,12 @@ mod tests {
 
     #[test]
     fn should_map_intervals_for_garden() {
-        let categories_maps = vec![
-            CategoryMap::new(110, 10, 5),
-            CategoryMap::new(218, 18, 3)
-        ];
+        let categories_maps = vec![CategoryMap::new(110, 10, 5), CategoryMap::new(218, 18, 3)];
 
         let input = Interval::new(8, 22).unwrap();
 
         let mut result = Garden::map_interval(&categories_maps, input);
-        result.sort_by_key(|interval| interval.start());
+        result.sort_by_key(Interval::start);
 
         assert_eq!(
             result,
@@ -252,9 +275,7 @@ mod tests {
 
     #[test]
     fn should_map_multiple_intervals_for_garden() {
-        let category_maps = vec![
-            CategoryMap::new(110, 10, 5),
-        ];
+        let category_maps = vec![CategoryMap::new(110, 10, 5)];
 
         let intervals = vec![
             Interval::new(8, 12).unwrap(),
@@ -262,7 +283,7 @@ mod tests {
         ];
 
         let mut result = Garden::map_intervals(&category_maps, intervals);
-        result.sort_by_key(|interval| interval.start());
+        result.sort_by_key(Interval::start);
 
         assert_eq!(
             result,
@@ -285,9 +306,6 @@ mod tests {
 
         let result = Garden::map_interval(&category_maps, input);
 
-        assert_eq!(
-            result,
-            vec![Interval::new(20, 22).unwrap()]
-        );
+        assert_eq!(result, vec![Interval::new(20, 22).unwrap()]);
     }
 }

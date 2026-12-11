@@ -11,15 +11,15 @@ where
     F: FnMut(&N) -> I,
     I: IntoIterator<Item = N>,
 {
-    let mut visited = HashSet::new();
+    let mut visited = HashSet::from([start.clone()]);
     let mut stack = vec![start.clone()];
 
     while let Some(node) = stack.pop() {
-        if !visited.insert(node.clone()) {
-            continue;
+        for neighbor in neighbors(&node) {
+            if visited.insert(neighbor.clone()) {
+                stack.push(neighbor);
+            }
         }
-
-        stack.extend(neighbors(&node));
     }
 
     visited

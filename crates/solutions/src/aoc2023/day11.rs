@@ -43,16 +43,33 @@ impl Solver {
     fn empty_rows(&self) -> Vec<usize> {
         (0..self.data.height())
             .filter(|&y| {
-                (0..self.data.width()).all(|x| self.data.get((x, y).into()) == Some(&Space::Empty))
+                (0..self.data.width())
+                    .all(|x| self.data.get((x, y).try_into().unwrap()) == Some(&Space::Empty))
             })
             .collect()
     }
     fn empty_columns(&self) -> Vec<usize> {
         (0..self.data.width())
             .filter(|&x| {
-                (0..self.data.height()).all(|y| self.data.get((x, y).into()) == Some(&Space::Empty))
+                (0..self.data.height())
+                    .all(|y| self.data.get((x, y).try_into().unwrap()) == Some(&Space::Empty))
             })
             .collect()
+    }
+
+    fn get_empty_rows_between(empty: &[usize], start: i64, end: i64) -> i64 {
+        let min = start.min(end);
+        let max = start.max(end);
+
+        empty
+            .iter()
+            .filter(|&&value| {
+                let value: i64 = value.try_into().unwrap();
+                value > min && value < max
+            })
+            .count()
+            .try_into()
+            .unwrap()
     }
 
     fn distance_between(
@@ -64,27 +81,10 @@ impl Solver {
         empty_columns: &[usize],
     ) -> i64 {
         let distance = start.manhattan_distance(end);
-        let min_y = start.y.min(end.y);
-        let max_y = start.y.max(end.y);
 
-        let min_x = start.x.min(end.x);
-        let max_x = start.x.max(end.x);
+        let empty_rows_between = Self::get_empty_rows_between(empty_columns, start.x, end.x);
+        let empty_columns_between = Self::get_empty_rows_between(empty_rows, start.y, end.y);
 
-        let empty_rows_between = empty_rows
-            .iter()
-            .filter(|&&y| {
-                let y = y as i64;
-                y > min_y && y < max_y
-            })
-            .count() as i64;
-
-        let empty_columns_between = empty_columns
-            .iter()
-            .filter(|&&x| {
-                let x = x as i64;
-                x > min_x && x < max_x
-            })
-            .count() as i64;
         distance + ((empty_columns_between + empty_rows_between) * (expansion_factor - 1))
     }
 

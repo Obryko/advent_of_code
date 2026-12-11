@@ -1,3 +1,4 @@
+use num_traits::PrimInt;
 use std::cmp::{max, min};
 use std::error::Error;
 use std::fmt::{Debug, Display};
@@ -86,12 +87,10 @@ where
     }
 }
 
-impl<T> Interval<T>
-where
-    T: Copy + Sub<Output = T> + Add<Output = T> + From<u8>,
-{
+impl<T: PrimInt> Interval<T> {
+    /// Returns the number of integers in this inclusive interval.
     pub fn len(&self) -> T {
-        self.end - self.start + T::from(1)
+        self.end - self.start + T::one()
     }
 }
 
@@ -103,10 +102,7 @@ impl<T: Ord + Copy> TryFrom<(T, T)> for Interval<T> {
     }
 }
 
-impl<T> Sub<Interval<T>> for Interval<T>
-where
-    T: Ord + Copy + Sub<Output = T> + Add<Output = T> + From<u8>,
-{
+impl<T: PrimInt> Sub<Interval<T>> for Interval<T> {
     type Output = Vec<Interval<T>>;
 
     fn sub(self, rhs: Interval<T>) -> Self::Output {
@@ -117,11 +113,11 @@ where
         let mut result = Vec::new();
 
         if self.start < overlap.start {
-            result.push(Self::new_unchecked(self.start, overlap.start - T::from(1)));
+            result.push(Self::new_unchecked(self.start, overlap.start - T::one()));
         }
 
         if overlap.end < self.end {
-            result.push(Self::new_unchecked(overlap.end + T::from(1), self.end));
+            result.push(Self::new_unchecked(overlap.end + T::one(), self.end));
         }
 
         result

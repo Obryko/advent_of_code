@@ -149,7 +149,7 @@ impl<T: Copy + MulAssign> MulAssign<T> for Vector2<T> {
     }
 }
 
-impl<T: FromStr> Coordinate<T> for Vector2<T> {
+impl<T: FromStr> Coordinate for Vector2<T> {
     fn from_str_sep(input: &str, sep: &str) -> Result<Self, ConversionError> {
         parse_coordinates_sep(input, sep).map(Self::from)
     }
@@ -172,6 +172,15 @@ impl<T: FromStr> FromStr for Vector2<T> {
 impl<T> From<(T, T)> for Vector2<T> {
     fn from((x, y): (T, T)) -> Self {
         Self::new(x, y)
+    }
+}
+
+impl<T> Vector2<T> {
+    pub fn try_cast<U>(self) -> Result<Vector2<U>, T::Error>
+    where
+        T: TryInto<U>,
+    {
+        Ok(Vector2::new(self.x.try_into()?, self.y.try_into()?))
     }
 }
 
@@ -228,5 +237,40 @@ mod tests {
         let vector = Vector2::<f64>::new(2.0, 4.0);
 
         assert_eq!(vector * 0.5, Vector2::new(1.0, 2.0));
+    }
+
+    #[test]
+    fn should_cast_unsigned_vector_to_signed() {
+        let vector = Vector2::<usize>::new(10, 20);
+
+        assert_eq!(vector.try_cast::<i64>().unwrap(), Vector2::new(10, 20),);
+    }
+
+    #[test]
+    fn should_reject_negative_coordinate_to_unsigned() {
+        let vector = Vector2::<i64>::new(-1, 20);
+
+        assert!(vector.try_cast::<usize>().is_err());
+    }
+
+    #[test]
+    fn should_reject_coordinate_overflow() {
+        let vector = Vector2::<i64>::new(256, 20);
+
+        assert!(vector.try_cast::<u8>().is_err());
+    }
+
+    #[test]
+    fn should_reject_second_coordinate_overflow() {
+        let vector = Vector2::<i64>::new(20, 256);
+
+        assert!(vector.try_cast::<u8>().is_err());
+    }
+
+    #[test]
+    fn should_cast_vector_to_same_type() {
+        let vector = Vector2::<i64>::new(-10, 20);
+
+        assert_eq!(vector.try_cast::<i64>().unwrap(), vector);
     }
 }

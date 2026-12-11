@@ -562,7 +562,7 @@ mod tests {
 
         let positions: HashSet<_> = rectangle.positions().collect();
 
-        assert_eq!(positions.len(), rectangle.cell_count() as usize);
+        assert_eq!(Ok(positions.len()), usize::try_from(rectangle.cell_count()));
     }
 
     #[test]
@@ -1080,8 +1080,8 @@ mod tests {
                 let rectangle = rect((0, 0), (width, height));
 
                 assert_eq!(
-                    rectangle.positions().count(),
-                    rectangle.cell_count() as usize,
+                    Ok(rectangle.positions().count()),
+                    usize::try_from(rectangle.cell_count()),
                 );
             }
         }
@@ -1114,14 +1114,14 @@ mod tests {
                 };
 
                 assert_eq!(
-                    rectangle.border().count(),
-                    expected as usize,
+                    Ok(rectangle.border().count()),
+                    usize::try_from(expected),
                     "Invalid border for {width} x {height}",
                 );
 
                 assert_eq!(
-                    rectangle.border().collect::<HashSet<_>>().len(),
-                    expected as usize,
+                    Ok(rectangle.border().collect::<HashSet<_>>().len()),
+                    usize::try_from(expected),
                 );
             }
         }
@@ -1214,7 +1214,7 @@ mod tests {
 
                 assert_eq!(
                     union.len(),
-                    (a.cell_count() + b.cell_count() - intersection_count) as usize,
+                    usize::try_from(a.cell_count() + b.cell_count() - intersection_count).unwrap(),
                 );
             }
         }

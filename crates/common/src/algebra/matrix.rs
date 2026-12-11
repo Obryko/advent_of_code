@@ -1,4 +1,6 @@
+use std::iter::{Skip, StepBy};
 use std::ops::{AddAssign, DivAssign, Index, IndexMut, Mul, MulAssign};
+use std::slice::IterMut;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Matrix<T> {
@@ -6,6 +8,8 @@ pub struct Matrix<T> {
     cols: usize,
     data: Vec<T>,
 }
+
+pub type ColumnMut<'a, T> = StepBy<Skip<IterMut<'a, T>>>;
 
 impl<T> Matrix<T> {
     #[must_use]
@@ -110,10 +114,19 @@ impl<T> Matrix<T> {
         self.data.iter().skip(col).step_by(self.cols)
     }
 
-    pub fn iter_col_mut(&mut self, col: usize) -> impl MatrixIterator<Item = &mut T> {
+    pub fn iter_col_mut(&mut self, col: usize) -> ColumnMut<'_, T> {
         assert!(col < self.cols);
 
         self.data.iter_mut().skip(col).step_by(self.cols)
+    }
+
+    pub fn for_each_col_mut<F>(&mut self, mut f: F)
+    where
+        F: for<'a> FnMut(usize, ColumnMut<'a, T>),
+    {
+        for col in 0..self.cols {
+            f(col, self.iter_col_mut(col));
+        }
     }
 
     pub fn iter_rows(&self) -> impl MatrixIterator<Item = &[T]> {
@@ -244,7 +257,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "invalid matrix dimensions")]
     fn should_reject_invalid_dimensions() {
-        Matrix::from_vec(2, 3, vec![1, 2, 3]);
+        let _ = Matrix::from_vec(2, 3, vec![1, 2, 3]);
     }
 
     #[test]
@@ -253,5 +266,18 @@ mod tests {
         let matrix = Matrix::new(2, 2, 0);
 
         let _ = matrix[(0, 2)];
+    }
+
+    #[test]
+    fn should_mutate_columns_without_collecting_references() {
+        let mut matrix = Matrix::from([[1, 2, 3], [4, 5, 6]]);
+
+        matrix.for_each_col_mut(|col, values| {
+            for value in values {
+                *value += col as i32;
+            }
+        });
+
+        assert_eq!(matrix, Matrix::from([[1, 3, 5], [4, 6, 8],]));
     }
 }

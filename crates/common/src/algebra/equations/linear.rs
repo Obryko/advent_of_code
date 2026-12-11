@@ -3,6 +3,10 @@ use num_traits::Float;
 
 #[must_use]
 pub fn solve_linear<T: Float>(a: T, b: T) -> RealRoots<T> {
+    assert!(
+        a.is_finite() && b.is_finite(),
+        "Non-finite linear coefficients",
+    );
     if !a.is_zero() {
         return RealRoots::One(-b / a);
     }

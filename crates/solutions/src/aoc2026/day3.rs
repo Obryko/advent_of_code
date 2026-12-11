@@ -27,8 +27,8 @@ impl Day for Solver {
 impl Solver {
     fn dx_max(&self, point: &Point) -> usize {
         min(
-            self.forest.width() - 1 - point.x as usize,
-            self.forest.height() - 1 - point.y as usize,
+            self.forest.width() - 1 - usize::try_from(point.x).unwrap(),
+            self.forest.height() - 1 - usize::try_from(point.y).unwrap(),
         )
     }
 
@@ -55,11 +55,9 @@ impl Solver {
             .positions()
             .filter(|p| self.forest[*p])
             .fold(0, |acc, point| {
-                let dx_max = self.dx_max(&point);
-                acc + (1..=dx_max)
+                acc + (1..=self.dx_max(&point))
                     .flat_map(|dx| {
-                        let dy_max = get_dy(&point, dx);
-                        (0..=dy_max).map(move |dy| Vector2::new(dx as i64, dy as i64))
+                        (0..=get_dy(&point, dx)).map(move |dy| Vector2::new(dx as i64, dy as i64))
                     })
                     .filter(|vector| self.check_square(&point, *vector))
                     .count()

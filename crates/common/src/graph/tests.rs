@@ -939,3 +939,37 @@ fn should_clone_graph_independently() {
     assert!(original.contains_edge(&1, &2));
     assert!(!cloned.contains_edge(&1, &2));
 }
+
+#[test]
+fn directed_chain_should_be_weakly_connected() {
+    let mut graph = Graph::directed();
+
+    graph.add_edge(0, 1);
+    graph.add_edge(1, 2);
+
+    assert!(graph.is_weakly_connected());
+    assert!(!graph.is_strongly_connected());
+}
+
+#[test]
+fn directed_cycle_should_be_strongly_connected() {
+    let mut graph = Graph::directed();
+
+    graph.add_edge(0, 1);
+    graph.add_edge(1, 2);
+    graph.add_edge(2, 0);
+
+    assert!(graph.is_strongly_connected());
+}
+
+#[test]
+fn isolated_vertex_should_break_connectivity() {
+    let mut graph = Graph::directed();
+
+    graph.add_edge(0, 1);
+    graph.add_edge(1, 0);
+    graph.add_node(2);
+
+    assert!(!graph.is_weakly_connected());
+    assert!(!graph.is_strongly_connected());
+}

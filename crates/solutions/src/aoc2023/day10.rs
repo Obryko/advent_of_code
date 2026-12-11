@@ -20,8 +20,9 @@ struct Pipe {
 impl Debug for Pipe {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match &self.pipe_type {
-            PipeType::Straight(first, second) => write!(f, "{:?}-{:?}", first, second),
-            PipeType::Curved(first, second) => write!(f, "{:?}-{:?}", first, second),
+            PipeType::Straight(first, second) | PipeType::Curved(first, second) => {
+                write!(f, "{first:?}-{second:?}")
+            }
             PipeType::Ground => write!(f, " . "),
             PipeType::Start => write!(f, " S "),
         }

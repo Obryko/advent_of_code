@@ -25,26 +25,20 @@ impl<T> Grid<T> {
     where
         T: Clone,
     {
+        let size = width.checked_mul(height).expect("Grid dimensions overflow");
+
         Self {
-            cells: vec![value; width * height],
+            cells: vec![value; size],
             width,
             height,
         }
     }
 
-    pub fn parse<F>(input: &str, mut mapper: F) -> Self
+    pub fn parse<F>(input: &str, mapper: F) -> Self
     where
         F: FnMut(char) -> T,
     {
-        let mut grid = Self::default();
-
-        for (y, line) in input.lines().enumerate() {
-            for (x, cell) in line.chars().enumerate() {
-                let _ = grid.set(Point::new(x as i64, y as i64), mapper(cell));
-            }
-        }
-
-        grid
+        Self::try_parse(input, mapper).expect("Invalid grid")
     }
 
     #[must_use]
@@ -84,7 +78,10 @@ impl<T> Grid<T> {
     }
 
     pub fn positions(&self) -> impl Iterator<Item = Point> + '_ {
-        (0..self.height).flat_map(move |y| (0..self.width).map(move |x| (x, y).into()))
+        (0..self.height).flat_map(move |y| {
+            (0..self.width)
+                .map(move |x| Point::try_from((x, y)).expect("Grid coordinate exceeds i64"))
+        })
     }
 
     pub fn neighbors4(&self, point: Point) -> impl Iterator<Item = Point> + '_ {
@@ -123,7 +120,7 @@ impl<T: Display> Display for Grid<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         for y in 0..self.height {
             for x in 0..self.width {
-                let point: Point = (x, y).into();
+                let point: Point = (x, y).try_into().expect("Point out of bounds");
                 if let Some(value) = self.get(point) {
                     write!(f, "{value}")?;
                 }
@@ -144,12 +141,14 @@ pub enum GridError {
         actual: usize,
         row: usize,
     },
+    EmptyGrid,
 }
 impl Error for GridError {}
 
 impl Display for GridError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::EmptyGrid => write!(f, "Empty grid."),
             Self::EmptyRow { row } => write!(f, "Row {row} is empty."),
             Self::InconsistentWidth {
                 expected,
@@ -236,17 +235,23 @@ impl<T> Grid<T> {
 }
 
 fn validate<T>(data: &[Vec<T>]) -> Result<(), GridError> {
-    if data.iter().any(Vec::is_empty) {
-        return Err(GridError::EmptyRow { row: 0 });
+    let first = data.first().ok_or(GridError::EmptyGrid)?;
+    let width = first.len();
+
+    for (row, cells) in data.iter().enumerate() {
+        if cells.is_empty() {
+            return Err(GridError::EmptyRow { row });
+        }
+
+        if cells.len() != width {
+            return Err(GridError::InconsistentWidth {
+                expected: width,
+                actual: cells.len(),
+                row,
+            });
+        }
     }
-    let width = data[0].len();
-    if data.iter().map(Vec::len).any(|len| len != width) {
-        return Err(GridError::InconsistentWidth {
-            expected: width,
-            actual: 0,
-            row: 0,
-        });
-    }
+
     Ok(())
 }
 

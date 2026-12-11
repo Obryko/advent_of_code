@@ -12,7 +12,11 @@ pub const fn gcd(mut a: usize, mut b: usize) -> usize {
 /// Returns the least common multiple of two numbers.
 #[must_use]
 pub const fn lcm(a: usize, b: usize) -> usize {
-    a * b / gcd(a, b)
+    if a == 0 || b == 0 {
+        return 0;
+    }
+
+    (a / gcd(a, b)) * b
 }
 
 #[cfg(test)]

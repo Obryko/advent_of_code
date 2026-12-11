@@ -1,4 +1,4 @@
-use super::{bfs, multi_source_bfs};
+use super::*;
 use crate::graph::Graph;
 use std::collections::HashMap;
 
@@ -201,8 +201,7 @@ fn should_handle_multiple_paths_to_same_node() {
 fn should_not_overwrite_shortest_distance() {
     let distances = bfs(&1, |node| match node {
         1 => vec![2, 3],
-        2 => vec![4],
-        3 => vec![4],
+        2 | 3 => vec![4],
         4 => vec![5],
         5 => vec![2],
         _ => vec![],
@@ -285,8 +284,7 @@ fn should_process_each_node_exactly_once() {
 
         match node {
             1 => vec![2, 3],
-            2 => vec![4],
-            3 => vec![4],
+            2 | 3 => vec![4],
             4 => vec![1, 2, 3],
             _ => vec![],
         }
@@ -529,4 +527,49 @@ fn should_produce_same_result_as_single_source_bfs() {
     let multi = multi_source_bfs([0], neighbors);
 
     assert_eq!(single, multi);
+}
+
+fn test_neighbors(node: &usize) -> Vec<usize> {
+    match node {
+        0 => vec![1, 2],
+        1 => vec![0, 3],
+        2 => vec![0, 4],
+        3 => vec![1],
+        4 => vec![2],
+        _ => vec![],
+    }
+}
+
+#[test]
+fn should_find_reachable_nodes() {
+    assert_eq!(
+        bfs_reachable(&0, test_neighbors),
+        HashSet::from([0, 1, 2, 3, 4])
+    );
+}
+
+#[test]
+fn should_find_shortest_path() {
+    assert_eq!(
+        bfs_shortest_path(&0, &4, test_neighbors),
+        Some(vec![0, 2, 4])
+    );
+}
+
+#[test]
+fn should_return_path_to_start() {
+    assert_eq!(bfs_shortest_path(&0, &0, test_neighbors), Some(vec![0]));
+}
+
+#[test]
+fn should_return_none_for_unreachable_goal() {
+    assert_eq!(bfs_shortest_path(&0, &5, test_neighbors), None);
+}
+
+#[test]
+fn indexed_bfs_should_calculate_distances() {
+    assert_eq!(
+        bfs_indexed(6, 0, |node| test_neighbors(&node)),
+        vec![Some(0), Some(1), Some(1), Some(2), Some(2), None,]
+    );
 }

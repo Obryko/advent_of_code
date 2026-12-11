@@ -1,6 +1,18 @@
+/// Computes the squared Euclidean length of a 2D vector.
+///
+/// Integer implementations use `u128` as the output type.
+/// Floating-point implementations preserve their scalar type.
 pub trait SquaredLength {
     type Output;
 
+    /// Computes `x² + y²`.
+    ///
+    /// # Panics
+    ///
+    /// Integer implementations panic if the squared length
+    /// exceeds the representable range of `u128`.
+    ///
+    /// Floating-point implementations may return infinity or NaN.
     fn squared_length(x: Self, y: Self) -> Self::Output;
 }
 
@@ -18,8 +30,8 @@ macro_rules! impl_signed_squared_length {
 
                 fn squared_length(x: Self, y: Self) -> u128 {
                     squared_length_u128(
-                        x.unsigned_abs() as u128,
-                        y.unsigned_abs() as u128,
+                        u128::try_from(x.unsigned_abs()).unwrap(),
+                        u128::try_from(y.unsigned_abs()).unwrap(),
                     )
                 }
             }
@@ -57,5 +69,16 @@ impl SquaredLength for f64 {
 
     fn squared_length(x: Self, y: Self) -> Self {
         x * x + y * y
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[should_panic(expected = "Squared length overflow")]
+    fn should_reject_squared_length_overflow() {
+        let _ = u128::squared_length(u128::MAX, 0);
     }
 }

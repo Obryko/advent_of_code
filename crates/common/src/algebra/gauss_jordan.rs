@@ -1,22 +1,49 @@
-use crate::algebra::EPSILON;
-use crate::algebra::gaussian::{eliminate, gaussian_elimination, is_consistent};
+use crate::algebra::gaussian::{
+    column_scale, eliminate, gaussian_elimination_with_tolerance, is_consistent,
+};
 use crate::algebra::matrix::Matrix;
+use crate::numeric::Tolerance;
 
-#[must_use]
 pub fn solve_gauss_jordan(
     matrix: &Matrix<f64>,
     variable_cols: usize,
 ) -> Option<GaussJordanSolution> {
-    let mut matrix = matrix.clone();
-    let pivots = gauss_jordan_elimination(&mut matrix, variable_cols);
-    if !(variable_cols..matrix.cols()).all(|rhs| is_consistent(&matrix, variable_cols, rhs)) {
+    solve_gauss_jordan_owned(matrix.clone(), variable_cols, Tolerance::default())
+}
+
+pub fn solve_gauss_jordan_owned(
+    mut matrix: Matrix<f64>,
+    variable_cols: usize,
+    tolerance: Tolerance,
+) -> Option<GaussJordanSolution> {
+    if variable_cols == 0
+        || variable_cols >= matrix.cols()
+        || !matrix.iter_rows().flatten().all(|value| value.is_finite())
+    {
         return None;
+    }
+
+    let rhs_scales: Vec<_> = (variable_cols..matrix.cols())
+        .map(|col| column_scale(&matrix, col))
+        .collect();
+
+    let pivots = gauss_jordan_elimination_with_tolerance(&mut matrix, variable_cols, tolerance);
+
+    if !matrix.iter_rows().flatten().all(|value| value.is_finite()) {
+        return None;
+    }
+
+    for (rhs_col, scale) in (variable_cols..matrix.cols()).zip(rhs_scales) {
+        if !is_consistent(&matrix, pivots.len(), rhs_col, scale, tolerance) {
+            return None;
+        }
     }
 
     Some(GaussJordanSolution {
         matrix,
         pivots,
         variable_cols,
+        tolerance,
     })
 }
 
@@ -24,6 +51,7 @@ pub struct GaussJordanSolution {
     matrix: Matrix<f64>,
     pivots: Vec<(usize, usize)>,
     variable_cols: usize,
+    tolerance: Tolerance,
 }
 
 impl GaussJordanSolution {
@@ -44,7 +72,7 @@ impl GaussJordanSolution {
             .iter()
             .enumerate()
             .take(self.variable_cols)
-            .all(|(col, cell)| col == pivot.1 || cell.abs() <= EPSILON)
+            .all(|(col, cell)| col == pivot.1 || self.tolerance.is_zero(*cell, 1.0))
         {
             return None;
         }
@@ -57,10 +85,22 @@ pub fn gauss_jordan_elimination(
     matrix: &mut Matrix<f64>,
     variable_cols: usize,
 ) -> Vec<(usize, usize)> {
-    let pivots = gaussian_elimination(matrix, variable_cols);
+    gauss_jordan_elimination_with_tolerance(matrix, variable_cols, Tolerance::default())
+}
+
+pub fn gauss_jordan_elimination_with_tolerance(
+    matrix: &mut Matrix<f64>,
+    variable_cols: usize,
+    tolerance: Tolerance,
+) -> Vec<(usize, usize)> {
+    let pivots = gaussian_elimination_with_tolerance(matrix, variable_cols, tolerance);
+
     for &pivot in pivots.iter().rev() {
-        let pivot_val = matrix[pivot];
-        matrix.divide_row(pivot.0, pivot_val);
+        let pivot_value = matrix[pivot];
+
+        matrix.divide_row(pivot.0, pivot_value);
+        matrix[pivot] = 1.0;
+
         eliminate_above(matrix, pivot.0, pivot.1);
     }
 
@@ -234,5 +274,16 @@ mod tests {
 
         assert_eq!(solution.resolve(0, 2), None);
         assert_eq!(solution.resolve(1, 2), None);
+    }
+
+    #[test]
+    fn gauss_jordan_should_solve_small_scale_system() {
+        let matrix = Matrix::from([[1e-12, 1e-12]]);
+
+        let solution = solve_gauss_jordan(&matrix, 1).unwrap();
+
+        let value = solution.resolve(0, 1).unwrap();
+
+        assert!((value - 1.0).abs() < 1e-10);
     }
 }
